@@ -111,18 +111,19 @@ def vol_targeting_strategy(
             port_returns.append(0.0)
             continue
 
-        rv = rolling_vol.loc[day]
+        rv = rolling_vol.loc[day]          # includes today's return
         scale = target_vol / rv if rv > 1e-6 else 1.0
         scale = np.clip(scale, 0.0, 1.5)
 
         # Transaction cost on scale changes
         cost = abs(scale - prev_scale) * COST_FRAC
+        held_scale = prev_scale            # today's return is earned by yesterday's scale
 
         # Portfolio return
         equity_ret = float(ew_ret.loc[day]) if day in ew_ret.index else 0.0
-        cash_weight = max(0.0, 1.0 - scale)
+        cash_weight = max(0.0, 1.0 - held_scale)
         rf_day = float(rf.loc[day]) if day in rf.index else 0.0
-        day_ret = scale * equity_ret + cash_weight * rf_day - cost
+        day_ret = held_scale * equity_ret + cash_weight * rf_day - cost
 
         port_returns.append(day_ret)
         prev_scale = scale
@@ -189,7 +190,8 @@ def ma_timing_strategy(
         equity_ret = float(ew_ret.loc[day]) if day in ew_ret.index else 0.0
         rf_day = float(rf.loc[day]) if day in rf.index else 0.0
 
-        if invested:
+        # Today's close sets tomorrow's position; today earns yesterday's.
+        if prev_invested:
             day_ret = equity_ret - cost
         else:
             day_ret = rf_day - cost
@@ -332,8 +334,10 @@ def drawdown_control_strategy(
         cost = abs(exposure - prev_exposure) * COST_FRAC
 
         rf_day = float(rf.loc[day]) if day in rf.index else 0.0
-        cash_weight = max(0.0, 1.0 - exposure)
-        day_ret = exposure * equity_ret + cash_weight * rf_day - cost
+        # The drawdown above includes today's return, so it sets tomorrow's
+        # exposure; today earns yesterday's.
+        cash_weight = max(0.0, 1.0 - prev_exposure)
+        day_ret = prev_exposure * equity_ret + cash_weight * rf_day - cost
 
         port_returns.append(day_ret)
         prev_exposure = exposure

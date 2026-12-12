@@ -272,20 +272,26 @@ class WalkForwardEngine:
                     available, assignments, vol_dict, p_stress, structural_break,
                 )
 
-                # Execute (apply transaction costs)
-                new_weights, cost = self.execution.execute(
-                    current_weights, new_weights,
-                )
-
-                # Portfolio return = equity return + cash return − costs
+                # Today's return is earned by the weights chosen at
+                # YESTERDAY's close. The signals above read today's return,
+                # so the weights they set can only be traded at today's close
+                # and held from tomorrow. (Until December 2026 the new weights
+                # were paid today's return: a one-day look-ahead that earned a
+                # Sharpe near 1 even on shuffled, demeaned returns.)
+                held = current_weights
                 day_ret = 0.0
                 for tkr in available:
-                    w = new_weights.get(tkr, 0.0)
+                    w = held.get(tkr, 0.0)
                     r = float(sector_ret[tkr].iloc[day_idx])
                     if not np.isnan(r):
                         day_ret += w * r
-                cash_weight = max(0.0, 1.0 - sum(new_weights.values()))
+                cash_weight = max(0.0, 1.0 - sum(held.values()))
                 day_ret += cash_weight * float(rf_series.iloc[day_idx])
+
+                # Trade to the new weights at today's close (cost paid today).
+                new_weights, cost = self.execution.execute(
+                    current_weights, new_weights,
+                )
                 day_ret -= cost
 
                 # Record
@@ -293,7 +299,7 @@ class WalkForwardEngine:
                 self.portfolio_dates.append(day)
                 self.stress_signals.append(p_stress)
                 self.detector_signals.append(detector_sigs)
-                self.daily_weights.append(dict(new_weights))
+                self.daily_weights.append(dict(held))      # weights that earned today
                 self.daily_turnover.append(
                     self.execution.log.daily_turnover[-1]
                     if self.execution.log.daily_turnover

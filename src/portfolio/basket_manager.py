@@ -103,17 +103,20 @@ class BasketManager:
         port_ret = np.zeros(n)
         liquidated = set()
 
+        held = np.zeros(len(tickers))           # start in cash
         for t in range(n):
+            # Day t earns the weights set at the close of day t - 1; the
+            # stress reading of day t sets the weights held from t + 1.
+            day_ret = returns_df.iloc[t].values
+            equity_ret = np.nansum(held * day_ret)
+            # Bug 6: include cash return so cash drag is priced correctly
+            cash_weight = max(0.0, 1.0 - held.sum())
+            port_ret[t] = equity_ret + cash_weight * risk_free_daily
             p = p_stress.iloc[t] if t < len(p_stress) else 0.5
-            weights = self._compute_weights(
+            held = np.asarray(self._compute_weights(
                 tickers, assignments, vol_dict, p,
                 entry_th, exit_th, liquidated, structural_break=False,
-            )
-            day_ret = returns_df.iloc[t].values
-            equity_ret = np.nansum(weights * day_ret)
-            # Bug 6: include cash return so cash drag is priced correctly
-            cash_weight = max(0.0, 1.0 - weights.sum())
-            port_ret[t] = equity_ret + cash_weight * risk_free_daily
+            ), dtype=float)
 
         return pd.Series(port_ret, index=returns_df.index)
 
