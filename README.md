@@ -4,73 +4,39 @@
 
 **Paper, figures and summary:** [tanishkyadav.me/research/regime-detection](https://www.tanishkyadav.me/research/regime-detection)
 
-A **capital-preservation overlay** built on multi-scale regime detection with a
-**2-of-4 detector consensus** rule. Walk-forward validated 2009–2025, zero look-ahead.
+Multi-scale regime detection with a **2-of-4 detector consensus** rule that scales
+sector exposure down under stress. Walk-forward, 2009 to 2025.
 
-**What it is for:** minimizing drawdown, not maximizing return. It delivers ~1.7×
-SPY's risk-adjusted return at **one-seventh the drawdown** (−6.2% vs −41.7%) and a
-quarter of the volatility — and the orthogonal architecture **generalizes across
-asset classes**, scoring Sharpe **1.21 on factor portfolios** and **1.04 on
-international equities** versus 0.51 / 0.11 for equal-weight.
+## Correction (December 2026)
 
-> Numbers below are net of 10 bps/trade costs, on the current orthogonal-detector
-> engine, regenerated from a single data vintage (see `output/`). They reproduce
-> via `python run_pipeline.py` (core) and `python run_robustness.py` (benchmarking).
+**The performance this repository and its paper (SSRN 6484679) reported was produced
+by an execution bug, and is withdrawn.** The detectors read day t's return, and the
+weights they set were paid day t's return: a one-day look-ahead. On shuffled,
+demeaned returns, where nothing is predictable, the old engine still earned a Sharpe
+near 1. The same timing ran through the threshold calibration and the vol-targeting,
+200-day moving-average and drawdown-control baselines. Withdrawn: Sharpe 0.97, max
+drawdown -6.2% vs -41.7%, the benchmarking table, and the cross-asset Sharpe ratios
+of 1.21 (factor portfolios) and 1.04 (international equities). The drawdowns were
+also measured on cumulative log returns rather than wealth.
 
-## Key Results (SPY/sector universe)
+Each day's return is now earned by the weights set at the previous close, everywhere
+a decision is made. `tests/test_execution_timing.py` changes only the last day's
+prices and requires every earlier return, and the weights that earn the last day,
+to stay the same; it fails on the old engine. With the timing fixed
+(`python run_timing_check.py`, prices to 2025-12-31):
 
-| Metric | Regime-Adaptive | SPY (Buy & Hold) |
-|---|---|---|
-| Ann. Return | 5.80% | 11.79% |
-| Ann. Volatility | **4.64%** | 17.98% |
-| Sharpe Ratio | **0.97** | 0.58 |
-| Sortino Ratio | **1.02** | 0.54 |
-| Calmar Ratio | **0.94** | 0.28 |
-| Max Drawdown | **−6.20%** | −41.71% |
-| Ann. Turnover | 9.85× | 0.00 |
-
-Sharpe ≈ 1.7× SPY's, achieved by aggressively cutting exposure into stress: during
-the COVID-19 crash equity exposure dropped within days, holding the max drawdown to
-−6.2% against SPY's −41.7% (an 85% reduction in peak-to-trough loss).
-
-## Honest Benchmarking
-
-A capital-preservation system should be judged against the alternatives — including
-trivially simple ones. It is, here, with no cherry-picking:
-
-| Strategy | Sharpe | Calmar | Max DD | Ann. Vol |
+| 2009 to 2025 | Sharpe | Mean log return | Volatility | Worst drawdown |
 |---|---|---|---|---|
-| Regime-Adaptive | 0.97 | 0.94 | **−6.2%** | **4.6%** |
-| MA Timing (200d) | **1.24** | **1.44** | −10.3% | 10.9% |
-| Drawdown Control | 1.21 | 1.76 | −8.5% | 11.3% |
-| Vol Targeting | 0.49 | 0.32 | −22.3% | 12.1% |
-| Risk Parity | 0.45 | 0.19 | −43.7% | 15.3% |
-| SPY (Buy & Hold) | 0.58 | 0.28 | −41.7% | 18.0% |
+| Regime-adaptive overlay | 0.24 | 2.73% | 6.05% | -12.3% |
+| Constant 39% SPY + cash (its average exposure) | 0.58 | 5.40% | 7.06% | -15.0% |
+| SPY | 0.58 | 11.75% | 17.98% | -34.1% |
 
-Read honestly: on the **SPY universe alone**, simple trend rules (200-day MA,
-drawdown-control) post higher *raw* Sharpe — this system's edge there is the
-**lowest drawdown and lowest volatility of any approach tested**, which is the
-objective it is built for. The case for the multi-detector machinery is two-fold:
-
-1. **It is not a SPY-tuned rule.** A 200-day MA is fit to one series; this
-   architecture is parameter-light and universe-agnostic — see generalization below.
-2. **Consensus, not a single signal.** The aggregator (below) requires *two of four*
-   orthogonal detectors to agree before it acts, so no single noisy indicator can
-   move the book — a structural false-alarm suppressor a single-rule system lacks.
-
-## Cross-Asset Generalization
-
-The same architecture — calibrated only on training data per universe — transfers
-to asset classes it was never designed on, far outperforming equal-weight:
-
-| Universe | Strategy Sharpe | Equal-Weight Sharpe | Strategy Max DD | EW Max DD |
-|---|---|---|---|---|
-| **Factor portfolios** | **1.21** | 0.51 | −6.1% | −44.4% |
-| **International equities** | **1.04** | 0.11 | −7.3% | −58.3% |
-| Multi-Asset | 0.45 | 0.26 | −14.3% | −25.1% |
-
-This is the real justification for the orthogonal-detector design: it generalizes,
-where a rule tuned to one index does not.
+Sharpe is on returns in excess of the risk-free rate; drawdowns are on wealth.
+Traded on information it actually had, the overlay does worse than holding its
+average exposure constant: a slightly smaller drawdown for less than half the
+Sharpe ratio. The detector code below stands as a research codebase. The paper,
+`output/` and the figures still reflect the old timing and are withdrawn pending
+revision.
 
 ## How It Works
 
