@@ -271,7 +271,7 @@ Every parameter in the system is estimated from data at runtime. There are zero 
 ## Citation
 
 Available as an SSRN preprint:
-[Abstract ID 6484679](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6484679).
+[Abstract ID 6484679](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6484679). Its performance results are withdrawn; see [Correction (December 2026)](#correction-december-2026).
 
 ```bibtex
 @article{yadav2026regime,
