@@ -1,0 +1,6 @@
+universe,family,n,window,bench,bench_sharpe,best_full,best_full_diff,p_rc,p_spa,median_sharpe,is_pick,is_sharpe,oos_sharpe,oos_bench,oos_diff,oos_lo,oos_hi,oos_p,dsr_best
+multi_asset,A,118,full,SPY,0.776237,A|iv|lw500|W,-0.173654,0.944,1,0.508144,A|semi|L63|M,1.13103,-0.0607626,0.64089,-0.701652,-1.35128,-0.081293,0.9834,
+multi_asset,B,84,full,SPY,0.776237,B|semi_ls|G2.0|L500|M,-0.012849,0.7225,1,0.550954,B|semi_ls|G2.0|L63|M,1.29894,0.203664,0.64089,-0.437225,-1.11138,0.186148,0.8988,
+multi_asset,C,3243,full,zero,0,C|corr|F500|Kall|lvl|mom|cont|beta|eq,0.438099,1,1,-0.518251,C|corr|F500|Kall|lvl|mom|cont|beta|eq,0.642829,0.223285,0,0.223285,-0.413493,0.838185,0.25,3.62036e-06
+multi_asset,D,84,full,zero,0,D|lowvol63|-|n1|M,0.41344,0.499,0.3635,-0.179045,D|mom5|-|n1|M,0.430306,-0.12807,0,-0.12807,-0.608754,0.437208,0.6942,0.0725734
+multi_asset,E,22,full,SPY,0.776237,E|ew|vt0.15_63_cap1.0|D,-0.184088,0.971,1,0.537109,E|ew|vt0.15_63_cap1.0|D,0.80541,0.362213,0.64089,-0.278676,-0.653358,0.0911121,0.923,

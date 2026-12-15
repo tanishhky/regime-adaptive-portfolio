@@ -19,3 +19,6 @@ prompt.md
 
 # Claude Code worktrees
 .claude/
+
+# per-universe copies of output/everything/variants.csv (kept for --resume)
+output/everything/**/variants_*.csv

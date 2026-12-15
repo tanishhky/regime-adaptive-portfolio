@@ -158,7 +158,7 @@ def load(name: str, placebo_seed: int | None = None) -> Universe:
 # ============================================================ risk weights
 def cov_of(X: np.ndarray, kind: str) -> np.ndarray:
     if kind == "sample":
-        return np.cov(X, rowvar=False)
+        return np.atleast_2d(np.cov(X, rowvar=False))
     if kind == "lw":
         return LedoitWolf().fit(X).covariance_
     hl = int(kind[4:])
@@ -726,6 +726,14 @@ def variants(U: Universe, families: str, stock: bool, placebo: bool):
                    (lambda a: (lambda p: overlay_weights(U, p, ov, *a, mv_at)))((ek, base, q)))
 
 
+def _sr(X: np.ndarray) -> np.ndarray:
+    """Annualized Sharpe per column; a book that never trades (zero variance) scores 0."""
+    X = np.atleast_2d(X.T).T
+    sd = X.std(0, ddof=1)
+    ok = sd > 1e-12
+    return np.where(ok, X.mean(0) / np.where(ok, sd, 1.0), 0.0) * np.sqrt(252)
+
+
 def run_universe(U: Universe, families: str, stock: bool, placebo: bool, want=()) -> tuple[list, list, dict]:
     rows, cells, keep = [], [], {"pre_tests": {}}
     sl = {k: _mask(U, w) for k, w in U.slices.items()}
@@ -746,7 +754,7 @@ def run_universe(U: Universe, families: str, stock: bool, placebo: bool, want=()
             m = sl["pre"]
             x, bx_ = np.expm1(r[m]) - rf[m], np.expm1(spy[m]) - rf[m]
             hp = spa_rc(x[:, None], None if fam in NEUTRAL else bx_, reps=5000)
-            keep["pre_tests"][name] = {"pre_sharpe": float(x.mean() / x.std(ddof=1) * np.sqrt(252)),
+            keep["pre_tests"][name] = {"pre_sharpe": float(_sr(x)[0]),
                                        "pre_bench": 0.0 if fam in NEUTRAL else float(bx_.mean() / bx_.std(ddof=1) * np.sqrt(252)),
                                        "pre_diff": hp["d_best"], "pre_p": hp["p_rc"]}
         if len(rows) % 200 == 0:
@@ -762,20 +770,21 @@ def run_universe(U: Universe, families: str, stock: bool, placebo: bool, want=()
                 "bench": "zero" if neutral else "SPY", "bench_sharpe": 0.0 if neutral else float(bx.mean() / bx.std(ddof=1) * np.sqrt(252)),
                 "best_full": names[res["best"]], "best_full_diff": res["d_best"],
                 "p_rc": res["p_rc"], "p_spa": res["p_spa"],
-                "median_sharpe": float(np.median(X.mean(0) / X.std(0, ddof=1) * np.sqrt(252)))}
+                "median_sharpe": float(np.median(_sr(X)))}
         if neutral:
-            srs = X.mean(0) / X.std(0, ddof=1)
+            srs = _sr(X) / np.sqrt(252)
             cell["dsr_best"] = deflated_sharpe(X[:, res["best"]], srs)
         if "is" in sl:
             mi, mo = sl["is"], sl["oos"]
             Xi = np.column_stack([np.expm1(r[mi]) - rf[mi] for _, r in lst])
-            pick = int(np.argmax(Xi.mean(0) / Xi.std(0, ddof=1)))
+            sri = _sr(Xi)
+            pick = int(np.argmax(sri))
             cell["is_pick"] = names[pick]
-            cell["is_sharpe"] = float(Xi[:, pick].mean() / Xi[:, pick].std(ddof=1) * np.sqrt(252))
+            cell["is_sharpe"] = float(sri[pick])
             xo = np.expm1(lst[pick][1][mo]) - rf[mo]
             bo = np.expm1(spy[mo]) - rf[mo]
             ho = spa_rc(xo[:, None], None if neutral else bo, reps=5000)
-            cell["oos_sharpe"] = float(xo.mean() / xo.std(ddof=1) * np.sqrt(252))
+            cell["oos_sharpe"] = float(_sr(xo)[0])
             cell["oos_bench"] = 0.0 if neutral else float(bo.mean() / bo.std(ddof=1) * np.sqrt(252))
             cell["oos_diff"], cell["oos_lo"], cell["oos_hi"], cell["oos_p"] = ho["d_best"], ho["lo"], ho["hi"], ho["p_rc"]
             if "pre" in sl:
@@ -783,7 +792,7 @@ def run_universe(U: Universe, families: str, stock: bool, placebo: bool, want=()
                 xp = np.expm1(lst[pick][1][mp]) - rf[mp]
                 bp = np.expm1(spy[mp]) - rf[mp]
                 hp = spa_rc(xp[:, None], None if neutral else bp, reps=5000)
-                cell["pre_sharpe"] = float(xp.mean() / xp.std(ddof=1) * np.sqrt(252))
+                cell["pre_sharpe"] = float(_sr(xp)[0])
                 cell["pre_bench"] = 0.0 if neutral else float(bp.mean() / bp.std(ddof=1) * np.sqrt(252))
                 cell["pre_diff"], cell["pre_p"] = hp["d_best"], hp["p_rc"]
             keep[f"{U.name}|{names[pick]}"] = lst[pick][1]
@@ -813,6 +822,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--placebo", action="store_true")
     ap.add_argument("--only", default=None)
+    ap.add_argument("--resume", action="store_true", help="reuse universes already written")
     a = ap.parse_args()
     out = OUT / ("placebo" if a.placebo else "")
     out.mkdir(parents=True, exist_ok=True)
@@ -820,10 +830,15 @@ def main() -> None:
     allrows, allcells, want = [], [], ()
     for name in unis:
         t = time.time()
+        if a.resume and (out / f"cells_{name}.csv").exists():
+            allrows += pd.read_csv(out / f"variants_{name}.csv").to_dict("records")
+            allcells += pd.read_csv(out / f"cells_{name}.csv").to_dict("records")
+            print(f"{name}: reused", flush=True)
+            continue
         U = load(name, placebo_seed=1 if a.placebo else None)
         print(f"{name}: {U.N} assets, {U.dates[U.s].date()} to {U.dates[U.e].date()}", flush=True)
         if name == "sectors_pre":
-            want = {c["is_pick"] for c in allcells if c["universe"] == "sectors" and "is_pick" in c}
+            want = {c["is_pick"] for c in allcells if c["universe"] == "sectors" and isinstance(c.get("is_pick"), str)}
         rows, cells, keep = run_universe(U, UNIVERSES[name], name == "stocks", a.placebo, want)
         for c in allcells:
             if c["universe"] == "sectors" and c.get("is_pick") in keep["pre_tests"]:

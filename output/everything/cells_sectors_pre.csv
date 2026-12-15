@@ -1,0 +1,6 @@
+universe,family,n,window,bench,bench_sharpe,best_full,best_full_diff,p_rc,p_spa,median_sharpe,dsr_best
+sectors_pre,A,118,pre,SPY,-0.150759,A|mdp|lw126|M,0.139588,0.4455,0.1585,-0.0685882,
+sectors_pre,B,84,pre,SPY,-0.150759,B|mv_ls|G2.0|sample500|M,0.261141,0.284,0.254,-0.0484741,
+sectors_pre,C,3243,pre,zero,0,C|coint|F126|K1|lvl|rev|t2|beta|eq,0.748767,0.9525,0.2125,-0.405095,0.00763293
+sectors_pre,D,84,pre,zero,0,D|lowbeta252|+|n1|M,0.365342,0.951,0.916,-0.14017,0.114358
+sectors_pre,E,44,pre,SPY,-0.150759,E|ew|trend200|W,0.330899,0.327,0.176,-0.0661527,

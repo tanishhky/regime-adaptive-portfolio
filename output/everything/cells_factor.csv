@@ -1,0 +1,6 @@
+universe,family,n,window,bench,bench_sharpe,best_full,best_full_diff,p_rc,p_spa,median_sharpe,is_pick,is_sharpe,oos_sharpe,oos_bench,oos_diff,oos_lo,oos_hi,oos_p,dsr_best
+factor,A,118,full,SPY,0.776237,A|mdp|lw63|M,-0.0741518,0.852,1,0.612764,A|cvar|L63|W,1.16528,0.475213,0.64089,-0.165677,-0.439057,0.124151,0.8838,
+factor,B,84,full,SPY,0.776237,B|semi_ls|G2.0|L63|M,-0.0471723,0.7725,1,0.552754,B|mv_ls|G1.6|lw63|M,1.15434,0.479037,0.64089,-0.161852,-0.443968,0.15385,0.8898,
+factor,C,3243,full,zero,0,C|corr|F252|K1|lvl|mom|t2|beta|eq,0.349857,1,0.9995,-0.623046,C|coint|F500|K5|lvl|mom|t2|beta|corr,0.284312,-0.179623,0,-0.179623,-0.806975,0.427424,0.7112,2.57396e-06
+factor,D,84,full,zero,0,D|lowbeta252|-|n1|M,0.284209,0.939,0.908,-0.255355,D|lowbeta252|-|n1|M,0.446351,0.237625,0,0.237625,-0.415996,0.918107,0.2414,0.0114478
+factor,E,22,full,SPY,0.776237,E|ew|vt0.15_21_cap1.0|D,0.0181049,0.7405,0.729,0.727315,E|ew|vt0.15_21_cap1.0|W,1.23939,0.444117,0.64089,-0.196772,-0.455761,0.0416222,0.934,
