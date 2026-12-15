@@ -1,13 +1,27 @@
-# Regime-Adaptive Sector Portfolio Management
+<p align="center">
+  <a href="https://www.tanishkyadav.me/research/regime-detection"><img src=".github/readme/banner.svg" width="100%" alt="Regime-Adaptive Portfolio. Four stress detectors with a 2-of-4 fuzzy consensus for sector de-risking. The published performance is withdrawn: a one-day look-ahead, now fixed and tested."></a>
+</p>
 
-![tests](https://github.com/tanishhky/regime-adaptive-portfolio/actions/workflows/tests.yml/badge.svg)
+<p align="center">
+  <a href="https://github.com/tanishhky/regime-adaptive-portfolio/actions/workflows/tests.yml"><img src="https://github.com/tanishhky/regime-adaptive-portfolio/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <img src="https://img.shields.io/static/v1?label=results&message=withdrawn&color=7A1838&labelColor=0B0A11&style=flat-square" alt="Results withdrawn">
+  <img src="https://img.shields.io/static/v1?label=python&message=3.10%2B&color=2A2140&labelColor=0B0A11&style=flat-square" alt="Python 3.10+">
+  <img src="https://img.shields.io/static/v1?label=license&message=MIT&color=2A2140&labelColor=0B0A11&style=flat-square" alt="MIT">
+  <a href="https://www.tanishkyadav.me/research/regime-detection"><img src="https://img.shields.io/static/v1?label=paper%20page&message=tanishkyadav.me&color=BF8A24&labelColor=0B0A11&style=flat-square" alt="Paper page"></a>
+</p>
 
-**Paper, figures and summary:** [tanishkyadav.me/research/regime-detection](https://www.tanishkyadav.me/research/regime-detection)
+<p align="center">
+  <b><a href="https://www.tanishkyadav.me/research/regime-detection">Paper page</a></b> ·
+  <a href="#correction-december-2026">Correction</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#installation">Install</a>
+</p>
 
-Multi-scale regime detection with a **2-of-4 detector consensus** rule that scales
-sector exposure down under stress. Walk-forward, 2009 to 2025.
+Multi-scale regime detection with a **2-of-4 detector consensus** rule that scales sector exposure down under stress. Walk-forward, 2009 to 2025.
 
 ## Correction (December 2026)
+
+<p align="center"><img src=".github/readme/stats.svg" width="100%" alt="After the timing fix: overlay Sharpe 0.24 against 0.58 for a constant 39% SPY plus cash; worst drawdown -12.3% vs -15.0%; the old engine earned a Sharpe near 1 on shuffled, demeaned returns."></p>
 
 **The performance this repository and its paper (SSRN 6484679) reported was produced
 by an execution bug, and is withdrawn.** The detectors read day t's return, and the
@@ -38,11 +52,11 @@ Sharpe ratio. The detector code below stands as a research codebase. The paper,
 `output/` and the figures still reflect the old timing and are withdrawn pending
 revision.
 
-## How It Works
+## How it works
 
 The system operates in four layers:
 
-### 1. Detection Layer - Four Orthogonal Stress Detectors
+### 1. Detection layer: four orthogonal stress detectors
 
 Each detector captures a different dimension of market stress:
 
@@ -53,7 +67,7 @@ Each detector captures a different dimension of market stress:
 | **Breadth** | Participation | Fraction of sectors with negative rolling returns | Broad market weakness |
 | **Skewness** | Distribution | Rolling Fisher skewness of benchmark returns | Left-tail risk building (leading indicator) |
 
-All detector parameters are estimated from training data - no hardcoded thresholds.
+All detector parameters are estimated from training data; no thresholds are hardcoded.
 
 **CUSUM** operates on z-score-standardized returns (`z_t = (r_t - mu) / sigma`), accumulating evidence of mean shifts. The decision threshold `h` is calibrated from training data.
 
@@ -63,7 +77,7 @@ All detector parameters are estimated from training data - no hardcoded threshol
 
 **Skewness** computes 63-day rolling Fisher skewness of SPY returns, mapped from [-0.8, 0] to [1, 0]. Negative skewness indicates left-tail fattening, often a leading indicator before drawdowns materialise.
 
-### 2. Aggregation Layer - Max-of-Top-2 Fuzzy Inference
+### 2. Aggregation layer: max-of-top-2 fuzzy inference
 
 Each detector's [0, 1] signal is passed through a calibrated sigmoid membership function:
 
@@ -77,11 +91,11 @@ The composite stress signal is the **second-largest** sigmoid output:
 P(stress) = mu_(2)    where mu_(1) >= mu_(2) >= mu_(3) >= mu_(4)
 ```
 
-This requires at least two detectors to show elevated stress before the system acts - a single detector firing (possibly a false alarm) produces a low composite because the second-largest is still low.
+This requires at least two detectors to show elevated stress before the system acts: a single detector firing (possibly a false alarm) produces a low composite because the second-largest is still low.
 
 Sigmoid parameters (steepness `a_k` and crossover `c_k`) are calibrated by minimising the Brier score against realised drawdowns. Optimisation uses L-BFGS-B with bounds: `a_k in [1, 50]`, `c_k in [0.05, 0.95]`.
 
-### 3. Characterisation Layer - Asset Classification
+### 3. Characterisation layer: asset classification
 
 Each sector ETF is characterised along two dimensions:
 
@@ -98,7 +112,7 @@ These metrics drive a tercile-based classification into three baskets:
 
 Basket boundaries are data-driven (tercile vol, median half-life) and recomputed at each walk-forward rebalance.
 
-### 4. Portfolio Layer - Adaptive Allocation with Implicit Cash
+### 4. Portfolio layer: adaptive allocation with implicit cash
 
 Base weights are set by inverse-volatility weighting (Kirby & Ostdiek, 2012), normalised to sum to 1.0. Stress-dependent scaling then reduces basket weights below 1.0, and the deficit becomes an implicit cash allocation earning the risk-free rate.
 
@@ -118,54 +132,16 @@ No parameter, threshold, or boundary is ever computed using future data.
 
 ## Architecture
 
-```
-+--------------------------------------------------+
-|                  DATA LAYER                      |
-|  yfinance (11 Sector ETFs + SPY + VIX)           |
-|  Fama-French 5 Factors (risk-free rate)          |
-+-------------------+------------------------------+
-                    |
-+-------------------v------------------------------+
-|              DETECTION LAYER                     |
-|                                                  |
-|  +--------+ +----------+ +--------+ +---------+  |
-|  | CUSUM  | | Correl.  | |Breadth | | Skew-   |  |
-|  | Magni- | | Struc-   | |Partic- | | ness    |  |
-|  | tude   | | ture     | |ipation | | Distri- |  |
-|  | z-score| | Pairwise | |Frac.neg| | bution  |  |
-|  +---+----+ +----+-----+ +---+----+ +----+----+  |
-|      |           |           |           |       |
-|  +---v-----------v-----------v-----------v---+   |
-|  |     Fuzzy Aggregator (Brier-calibrated)   |   |
-|  |   Sigmoid membership + max-of-top-2 rule  |   |
-|  |   No weights — aggregation is parameter-  |   |
-|  |   free after sigmoid calibration          |   |
-|  +------------------+------------------------+   |
-|                     | P(stress) in [0,1]         |
-+---------------------+----------------------------+
-                      |
-+---------------------v----------------------------+
-|           CHARACTERISATION LAYER                 |
-|                                                  |
-|  GARCH(1,1)-t  -> Conditional Vol, VaR(99%)      |
-|  Ornstein-Uhlenbeck -> Recovery Half-Life        |
-|  Tercile Classifier -> Baskets A / B / C         |
-+---------------------+----------------------------+
-                      |
-+---------------------v----------------------------+
-|              PORTFOLIO LAYER                     |
-|                                                  |
-|  Base weights: inverse-vol, normalised to 1.0    |
-|  Basket A: liquidate / re-enter on thresholds    |
-|  Basket B: scale by (1 - P(stress))              |
-|  Basket C: graduated scale-down above 0.7        |
-|  Structural break: correlation > 0.5 zeros C     |
-|  Implicit cash: weight deficit = risk reduction  |
-|  Threshold calibration: Sharpe grid search       |
-|  Execution: 10 bps flat cost per trade           |
-|  Walk-forward: 504d train / 63d OOS steps        |
-+--------------------------------------------------+
-```
+<p align="center"><img src=".github/readme/pipeline.svg" width="100%" alt="Pipeline: detect, aggregate, characterize, allocate, walk-forward. Each day's return is earned by weights set at the previous close."></p>
+
+| Layer | Pieces |
+|---|---|
+| Data | yfinance (11 sector ETFs, SPY, VIX); Fama-French factors for the risk-free rate |
+| Detection | CUSUM, correlation, breadth, skewness, each mapped to [0, 1] |
+| Aggregation | Brier-calibrated sigmoid memberships, max-of-top-2 rule; no weights after calibration |
+| Characterisation | GARCH(1,1)-t conditional vol and VaR(99%), OU recovery half-life, tercile baskets A, B, C |
+| Portfolio | inverse-vol base weights; Basket A liquidates and re-enters on thresholds; Basket B scales by (1 - P(stress)); Basket C scales down above 0.7 and goes to zero on a structural break; the weight deficit is cash; 10 bps per trade |
+| Validation | walk-forward, 504-day expanding training window, 63-day out-of-sample steps |
 
 ## Installation
 
@@ -262,11 +238,11 @@ regime-adaptive-portfolio/
 
 Every parameter in the system is estimated from data at runtime. There are zero hardcoded thresholds. The walk-forward framework ensures that at each quarterly rebalance, all estimation uses only past data:
 
-1. **Detector calibration** - CUSUM (mu, sigma from training returns), Correlation (21-day rolling pairwise), Breadth (21-day rolling sector fraction), Skewness (63-day rolling Fisher skewness)
-2. **Fuzzy aggregation** - sigmoid parameters via Brier score minimisation (L-BFGS-B with bounds), max-of-top-2 rule for composite stress
-3. **Asset characterisation** - GARCH(1,1)-t conditional vol and VaR, OU half-life from drawdown episodes
-4. **Basket classification** - tercile boundaries on cross-sectional vol distribution, median half-life split
-5. **Threshold calibration** - entry/exit thresholds via grid search over training-window Sharpe ratio
+1. **Detector calibration**: CUSUM (mu, sigma from training returns), Correlation (21-day rolling pairwise), Breadth (21-day rolling sector fraction), Skewness (63-day rolling Fisher skewness)
+2. **Fuzzy aggregation**: sigmoid parameters via Brier score minimisation (L-BFGS-B with bounds), max-of-top-2 rule for composite stress
+3. **Asset characterisation**: GARCH(1,1)-t conditional vol and VaR, OU half-life from drawdown episodes
+4. **Basket classification**: tercile boundaries on cross-sectional vol distribution, median half-life split
+5. **Threshold calibration**: entry/exit thresholds via grid search over training-window Sharpe ratio
 
 ## Citation
 
@@ -286,3 +262,7 @@ Available as an SSRN preprint:
 ## License
 
 MIT
+
+<br>
+
+<p align="center"><sub>Tanishk Yadav · MS Financial Engineering, New York University · <a href="https://www.tanishkyadav.me">tanishkyadav.me</a><br>Research software, not investment advice.</sub></p>

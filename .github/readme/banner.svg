@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400" role="img" aria-label="Regime-Adaptive Portfolio. Four stress detectors with a 2-of-4 fuzzy consensus for sector de-risking. The published performance is withdrawn: a one-day look-ahead, now fixed and tested.">
+<title>Regime-Adaptive Portfolio. Four stress detectors with a 2-of-4 fuzzy consensus for sector de-risking. The published performance is withdrawn: a one-day look-ahead, now fixed and tested.</title>
+<style>
+  .sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+  .mono { font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace; }
+  @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes growy { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .draw { stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 2.2s cubic-bezier(.3,.7,.2,1) both; }
+  .grow { transform-box: fill-box; transform-origin: 0% 50%; animation: grow 1.1s cubic-bezier(.2,.8,.2,1) both; }
+  .growy { transform-box: fill-box; transform-origin: 50% 100%; animation: growy 1.1s cubic-bezier(.2,.8,.2,1) both; }
+  .fade { animation: fade 1.2s ease-out both; }
+  @media (prefers-reduced-motion: reduce) { .draw, .grow, .growy, .fade { animation: none; } }
+</style>
+
+<defs>
+  <clipPath id="card"><rect width="1200" height="400" rx="20"/></clipPath>
+  <radialGradient id="g1" cx="0.08" cy="-0.1" r="0.75">
+    <stop offset="0" stop-color="#5B3FD0" stop-opacity="0.50"/>
+    <stop offset="1" stop-color="#5B3FD0" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="g2" cx="1.0" cy="1.15" r="0.8">
+    <stop offset="0" stop-color="#5A0F28" stop-opacity="0.6"/>
+    <stop offset="1" stop-color="#5A0F28" stop-opacity="0"/>
+  </radialGradient>
+  <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+    <path d="M32 0H0V32" fill="none" stroke="rgba(255,255,255,0.035)" stroke-width="1"/>
+  </pattern>
+  <linearGradient id="topline" x1="0" x2="1">
+    <stop offset="0" stop-color="#E06A8A"/><stop offset="0.55" stop-color="#E06A8A" stop-opacity="0.35"/>
+    <stop offset="1" stop-color="#BF8A24"/>
+  </linearGradient>
+</defs>
+<g clip-path="url(#card)">
+  <rect width="1200" height="400" fill="#0B0A11"/>
+  <rect width="1200" height="400" fill="url(#grid)"/>
+  <rect width="1200" height="400" fill="url(#g1)"/>
+  <rect width="1200" height="400" fill="url(#g2)"/>
+  <rect width="1200" height="3" fill="url(#topline)"/>
+</g>
+<rect x="0.5" y="0.5" width="1199" height="399" rx="19.5" fill="none" stroke="rgba(255,255,255,0.09)"/>
+<rect x="56.0" y="52.0" width="177.2" height="28" rx="3" fill="#E06A8A" fill-opacity="0.18" stroke="#E06A8A" stroke-width="1"/><text x="67.0" y="70.7" class="mono" font-size="13" letter-spacing="1.2" fill="#F3EDE2">RESULTS WITHDRAWN</text>
+<text x="247.20999999999998" y="71" class="mono" font-size="13.5" letter-spacing="2.2" fill="#D9B46A">REGIME DETECTION · SSRN 6484679</text>
+<text x="56" y="151" class="sans" font-size="50" font-weight="700" letter-spacing="-0.8" fill="#F3EDE2">Regime-Adaptive Portfolio</text>
+<text x="56" y="195" class="sans" font-size="20.5" fill="#B4ADC3">Four stress detectors with a 2-of-4 fuzzy consensus for sector</text>
+<text x="56" y="225" class="sans" font-size="20.5" fill="#B4ADC3">de-risking. The published performance is withdrawn: a one-day</text>
+<text x="56" y="255" class="sans" font-size="20.5" fill="#B4ADC3">look-ahead, now fixed and tested.</text>
+<rect x="56.0" y="330.0" width="74.9" height="27.5" rx="3" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><text x="67.0" y="348.2" class="mono" font-size="12.5" letter-spacing="1.2" fill="#B4ADC3">PYTHON</text>
+<rect x="140.9" y="330.0" width="127.9" height="27.5" rx="3" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><text x="151.9" y="348.2" class="mono" font-size="12.5" letter-spacing="1.2" fill="#B4ADC3">WALK-FORWARD</text>
+<rect x="278.8" y="330.0" width="66.1" height="27.5" rx="3" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><text x="289.8" y="348.2" class="mono" font-size="12.5" letter-spacing="1.2" fill="#B4ADC3">GARCH</text>
+<rect x="355.0" y="330.0" width="119.1" height="27.5" rx="3" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.22)" stroke-width="1"/><text x="366.0" y="348.2" class="mono" font-size="12.5" letter-spacing="1.2" fill="#B4ADC3">TIMING TEST</text>
+<rect x="762" y="40" width="398" height="320" rx="14" fill="rgba(255,255,255,0.035)" stroke="rgba(255,255,255,0.10)"/>
+<rect x="762" y="58" width="3" height="22" fill="#E06A8A"/>
+<text x="780" y="74" class="mono" font-size="12" letter-spacing="1.6" fill="#B4ADC3">SHARPE AFTER THE FIX, 2009-2025</text>
+<line x1="784" y1="278.0" x2="1138" y2="278.0" stroke="rgba(255,255,255,0.22)"/>
+<path class="growy" style="animation-delay:0.00s" d="M815.0,278.0 V218.3 Q815.0,214.3 819.0,214.3 H867.0 Q871.0,214.3 871.0,218.3 V278.0 Z" fill="#BF8A24"/>
+<text x="843.0" y="205.3" text-anchor="middle" class="mono fade" style="animation-delay:0.60s" font-size="14" fill="#F3EDE2">0.24</text>
+<text x="843.0" y="300.0" text-anchor="middle" class="sans" font-size="13" fill="#F3EDE2">Overlay</text>
+<path class="growy" style="animation-delay:0.10s" d="M933.0,278.0 V128.0 Q933.0,124.0 937.0,124.0 H985.0 Q989.0,124.0 989.0,128.0 V278.0 Z" fill="#4A4560"/>
+<text x="961.0" y="115.0" text-anchor="middle" class="mono fade" style="animation-delay:0.70s" font-size="14" fill="#B4ADC3">0.58</text>
+<text x="961.0" y="300.0" text-anchor="middle" class="sans" font-size="13" fill="#B4ADC3">Constant 39%</text>
+<path class="growy" style="animation-delay:0.20s" d="M1051.0,278.0 V128.0 Q1051.0,124.0 1055.0,124.0 H1103.0 Q1107.0,124.0 1107.0,128.0 V278.0 Z" fill="#4A4560"/>
+<text x="1079.0" y="115.0" text-anchor="middle" class="mono fade" style="animation-delay:0.80s" font-size="14" fill="#B4ADC3">0.58</text>
+<text x="1079.0" y="300.0" text-anchor="middle" class="sans" font-size="13" fill="#B4ADC3">SPY</text>
+<text x="780" y="344" class="mono" font-size="11" fill="#7D7790">python run_timing_check.py, excess returns</text>
+</svg>
