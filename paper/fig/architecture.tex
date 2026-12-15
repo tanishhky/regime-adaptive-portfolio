@@ -2,7 +2,7 @@
 \begin{tikzpicture}[
   font=\footnotesize,
   box/.style={draw=black!70, rounded corners=2pt, align=center, inner sep=4pt,
-              execute at begin node=\hyphenpenalty=10000\relax,
+              execute at begin node={\hyphenpenalty 10000 }, 
               minimum height=9mm, fill=white},
   det/.style={box, text width=31mm, minimum height=17mm, fill=accent!6},
   wide/.style={box, text width=146mm},

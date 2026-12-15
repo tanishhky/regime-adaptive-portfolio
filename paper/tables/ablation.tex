@@ -1,18 +1,18 @@
 \begin{tabular}{llrrrrr}
 \toprule
-Detectors & Rule & Sharpe & Worst & Average & Days with & Sharpe of the \\
-& & & drawdown & exposure & $P(\text{stress})>0.5$ & matched SPY mix \\
+Detectors & Rule & Sharpe & Worst & Average & Days with & Matched SPY mix: \\
+& & & drawdown & exposure & $P(\text{stress})>0.5$ & worst drawdown \\
 \midrule
-All four (2-of-4) & top-2 & 0.24 & $-$12.3\% & 39\% & 29\% & 0.58 \\
+All four (2-of-4) & top-2 & 0.36 & $-$11.6\% & 39\% & 29\% & $-$14.4\% \\
 \midrule
-CUSUM only & top-1 & 0.23 & $-$13.0\% & 42\% & 4\% & 0.58 \\
-Correlation only & top-1 & 0.02 & $-$10.7\% & 28\% & 51\% & 0.58 \\
-Breadth only & top-1 & 0.01 & $-$16.3\% & 35\% & 31\% & 0.58 \\
-Skewness only & top-1 & 0.14 & $-$13.3\% & 37\% & 20\% & 0.58 \\
+CUSUM only & top-1 & 0.35 & $-$12.3\% & 42\% & 4\% & $-$15.2\% \\
+Correlation only & top-1 & 0.12 & $-$10.4\% & 28\% & 51\% & $-$10.4\% \\
+Breadth only & top-1 & 0.13 & $-$14.9\% & 35\% & 31\% & $-$12.8\% \\
+Skewness only & top-1 & 0.26 & $-$12.5\% & 37\% & 20\% & $-$13.4\% \\
 \midrule
-Without CUSUM & top-2 & 0.17 & $-$10.5\% & 37\% & 28\% & 0.58 \\
-Without correlation & top-2 & 0.16 & $-$11.2\% & 41\% & 9\% & 0.58 \\
-Without breadth & top-2 & 0.19 & $-$13.0\% & 40\% & 12\% & 0.58 \\
-Without skewness & top-2 & 0.21 & $-$12.2\% & 39\% & 22\% & 0.58 \\
+Without CUSUM & top-2 & 0.29 & $-$9.9\% & 37\% & 28\% & $-$13.4\% \\
+Without correlation & top-2 & 0.28 & $-$10.5\% & 41\% & 9\% & $-$14.8\% \\
+Without breadth & top-2 & 0.31 & $-$12.3\% & 40\% & 12\% & $-$14.7\% \\
+Without skewness & top-2 & 0.33 & $-$11.5\% & 39\% & 22\% & $-$14.3\% \\
 \bottomrule
 \end{tabular}

@@ -47,6 +47,15 @@ def prepare_data() -> dict[str, str]:
         fetch_fama_french(save=False).to_csv(paths["ff"])
     if not paths["sectors"].exists():
         fetch_etf_prices(end="2026-01-01").loc[:END].to_csv(paths["sectors"])
+    # Dividend-adjusted closes, for the total-return scoring in report.py only;
+    # the engine always trades on the unadjusted closes above.
+    tr = DATA / "sectors_total_return.csv"
+    if not tr.exists():
+        import yfinance as yf
+        cols = [c for c in pd.read_csv(paths["sectors"], index_col=0, nrows=1).columns
+                if not c.startswith("^")]
+        yf.download(cols, start="2007-01-01", end="2026-01-01", auto_adjust=True,
+                    progress=False)["Close"].loc[:END].to_csv(tr)
     for name, tickers, _, bench in UNIVERSES:
         p = DATA / f"universe_{name.lower().replace('-', '_')}.csv"
         if not p.exists():

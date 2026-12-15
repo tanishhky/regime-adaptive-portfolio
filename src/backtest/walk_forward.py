@@ -279,20 +279,26 @@ class WalkForwardEngine:
                 # were paid today's return: a one-day look-ahead that earned a
                 # Sharpe near 1 even on shuffled, demeaned returns.)
                 held = current_weights
-                day_ret = 0.0
+                # Weights apply to simple returns: a portfolio's log return is
+                # the log of its weighted simple return, not the weighted sum
+                # of its holdings' log returns, which understates any
+                # diversified or part-cash portfolio by about half the gap
+                # between its holdings' variance and its own (corrected
+                # December 2026).
+                gross = 0.0
                 for tkr in available:
                     w = held.get(tkr, 0.0)
                     r = float(sector_ret[tkr].iloc[day_idx])
                     if not np.isnan(r):
-                        day_ret += w * r
+                        gross += w * np.expm1(r)
                 cash_weight = max(0.0, 1.0 - sum(held.values()))
-                day_ret += cash_weight * float(rf_series.iloc[day_idx])
+                gross += cash_weight * float(rf_series.iloc[day_idx])
 
                 # Trade to the new weights at today's close (cost paid today).
                 new_weights, cost = self.execution.execute(
                     current_weights, new_weights,
                 )
-                day_ret -= cost
+                day_ret = float(np.log1p(gross - cost))
 
                 # Record
                 self.portfolio_returns.append(day_ret)

@@ -1,13 +1,15 @@
-\begin{tabular}{lrrrrr}
+\begin{tabular}{lrrrrrr}
 \toprule
-& Sharpe & Mean & Volatility & Worst & Average \\
-& & log return & & drawdown & exposure \\
+& \multicolumn{5}{c}{Price returns} & With dividends \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-7}
+& Sharpe & Mean & Volatility & Worst & Average & Sharpe \\
+& & log return & & drawdown & exposure & \\
 \midrule
-Regime-adaptive overlay (10 bp) & 0.24 & 2.73\% & 6.05\% & $-$12.3\% & 39\% \\
-Regime-adaptive overlay (no trading cost) & 0.34 & 3.37\% & 6.03\% & $-$11.5\% & 39\% \\
-Constant 39\% SPY, rest cash & 0.58 & 5.40\% & 7.06\% & $-$15.0\% & 39\% \\
-Constant 39\% inverse-volatility sectors, rest cash & 0.45 & 4.01\% & 6.02\% & $-$15.6\% & 39\% \\
-SPY & 0.58 & 11.75\% & 17.98\% & $-$34.1\% & 100\% \\
-Equal-weight sectors & 0.46 & 9.38\% & 17.42\% & $-$37.1\% & 100\% \\
+Overlay, 10 bp cost & 0.36 & 3.28\% & 6.05\% & $-$11.6\% & 39\% & 0.48 \\
+Overlay, no cost & 0.47 & 3.92\% & 6.03\% & $-$10.8\% & 39\% & 0.59 \\
+39\% SPY, rest cash & 0.67 & 5.78\% & 7.05\% & $-$14.4\% & 39\% & 0.78 \\
+39\% inverse-vol. sectors, rest cash & 0.58 & 4.57\% & 6.01\% & $-$14.9\% & 39\% & 0.71 \\
+SPY & 0.67 & 11.75\% & 17.98\% & $-$34.1\% & 100\% & 0.78 \\
+Equal-weight sectors & 0.60 & 10.13\% & 17.42\% & $-$36.8\% & 100\% & 0.72 \\
 \bottomrule
 \end{tabular}

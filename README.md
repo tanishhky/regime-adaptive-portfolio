@@ -16,25 +16,32 @@ demeaned returns, where nothing is predictable, the old engine still earned a Sh
 near 1. The same timing ran through the threshold calibration and the vol-targeting,
 200-day moving-average and drawdown-control baselines. Withdrawn: Sharpe 0.97, max
 drawdown -6.2% vs -41.7%, the benchmarking table, and the cross-asset Sharpe ratios
-of 1.21 (factor portfolios) and 1.04 (international equities). The drawdowns were
-also measured on cumulative log returns rather than wealth.
+of 1.21 (factor portfolios) and 1.04 (international equities). Two smaller errors
+are also fixed: drawdowns were measured on cumulative log returns rather than wealth,
+and portfolio returns added up the holdings' log returns instead of compounding their
+simple returns, which understated every diversified or part-cash portfolio, the
+benchmarks included, by about 0.4% to 0.6% a year.
 
 Each day's return is now earned by the weights set at the previous close, everywhere
 a decision is made. `tests/test_execution_timing.py` changes only the last day's
 prices and requires every earlier return, and the weights that earn the last day,
-to stay the same; it fails on the old engine. With the timing fixed
+to stay the same; it fails on the old engine. `tests/test_return_compounding.py`
+rebuilds each day's return from the reported weights. With both fixed
 (`python run_timing_check.py`, prices to 2025-12-31):
 
 | 2009 to 2025 | Sharpe | Mean log return | Volatility | Worst drawdown |
 |---|---|---|---|---|
-| Regime-adaptive overlay | 0.24 | 2.73% | 6.05% | -12.3% |
-| Constant 39% SPY + cash (its average exposure) | 0.58 | 5.40% | 7.06% | -15.0% |
-| SPY | 0.58 | 11.75% | 17.98% | -34.1% |
+| Regime-adaptive overlay | 0.36 | 3.28% | 6.05% | -11.6% |
+| Constant 39% SPY + cash (its average exposure) | 0.67 | 5.78% | 7.05% | -14.4% |
+| SPY | 0.67 | 11.75% | 17.98% | -34.1% |
 
-Sharpe is on returns in excess of the risk-free rate; drawdowns are on wealth.
-Traded on information it actually had, the overlay does worse than holding its
-average exposure constant: a slightly smaller drawdown for less than half the
-Sharpe ratio. The detector code below stands as a research codebase.
+Sharpe is on daily simple returns in excess of the risk-free rate; drawdowns are on
+wealth; price returns, as the engine trades on unadjusted closes (the paper repeats
+the main comparisons with dividends). Traded on information it actually had, the
+overlay does worse than holding its average exposure constant: a drawdown about three
+points smaller for about half the Sharpe ratio. It does cut exposure in sharp
+crashes, but gives back more in the months after each trough and in calm markets.
+The detector code below stands as a research codebase.
 
 **Revised paper.** [`paper/paper.pdf`](paper/paper.pdf) (December 2026) reruns every
 experiment with the corrected timing: the overlay against constant allocations at its
@@ -44,7 +51,7 @@ earns a large Sharpe ratio and the corrected one earns about zero. Reproduce it 
 
 ```bash
 git worktree add /tmp/pre-fix ec8f8a9^          # the engine before the fix, for the placebo
-python revision/run.py --old-code-dir /tmp/pre-fix   # 23 backtests, about 40 minutes on 6 cores
+python revision/run.py --old-code-dir /tmp/pre-fix   # 23 backtests, about 45 minutes on 6 cores
 python revision/report.py                        # tables, figures and paper/tables/numbers.tex
 cd paper && pdflatex paper && pdflatex paper
 ```
