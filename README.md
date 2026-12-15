@@ -30,27 +30,49 @@ demeaned returns, where nothing is predictable, the old engine still earned a Sh
 near 1. The same timing ran through the threshold calibration and the vol-targeting,
 200-day moving-average and drawdown-control baselines. Withdrawn: Sharpe 0.97, max
 drawdown -6.2% vs -41.7%, the benchmarking table, and the cross-asset Sharpe ratios
-of 1.21 (factor portfolios) and 1.04 (international equities). The drawdowns were
-also measured on cumulative log returns rather than wealth.
+of 1.21 (factor portfolios) and 1.04 (international equities). Two smaller errors
+are also fixed: drawdowns were measured on cumulative log returns rather than wealth,
+and portfolio returns added up the holdings' log returns instead of compounding their
+simple returns, which understated every diversified or part-cash portfolio, the
+benchmarks included, by about 0.4% to 0.6% a year.
 
 Each day's return is now earned by the weights set at the previous close, everywhere
 a decision is made. `tests/test_execution_timing.py` changes only the last day's
 prices and requires every earlier return, and the weights that earn the last day,
-to stay the same; it fails on the old engine. With the timing fixed
+to stay the same; it fails on the old engine. `tests/test_return_compounding.py`
+rebuilds each day's return from the reported weights. With both fixed
 (`python run_timing_check.py`, prices to 2025-12-31):
 
 | 2009 to 2025 | Sharpe | Mean log return | Volatility | Worst drawdown |
 |---|---|---|---|---|
-| Regime-adaptive overlay | 0.24 | 2.73% | 6.05% | -12.3% |
-| Constant 39% SPY + cash (its average exposure) | 0.58 | 5.40% | 7.06% | -15.0% |
-| SPY | 0.58 | 11.75% | 17.98% | -34.1% |
+| Regime-adaptive overlay | 0.36 | 3.28% | 6.05% | -11.6% |
+| Constant 39% SPY + cash (its average exposure) | 0.67 | 5.78% | 7.05% | -14.4% |
+| SPY | 0.67 | 11.75% | 17.98% | -34.1% |
 
-Sharpe is on returns in excess of the risk-free rate; drawdowns are on wealth.
-Traded on information it actually had, the overlay does worse than holding its
-average exposure constant: a slightly smaller drawdown for less than half the
-Sharpe ratio. The detector code below stands as a research codebase. The paper,
-`output/` and the figures still reflect the old timing and are withdrawn pending
-revision.
+Sharpe is on daily simple returns in excess of the risk-free rate; drawdowns are on
+wealth; price returns, as the engine trades on unadjusted closes (the paper repeats
+the main comparisons with dividends). Traded on information it actually had, the
+overlay does worse than holding its average exposure constant: a drawdown about three
+points smaller for about half the Sharpe ratio. It does cut exposure in sharp
+crashes, but gives back more in the months after each trough and in calm markets.
+The detector code below stands as a research codebase.
+
+**Revised paper.** [`paper/paper.pdf`](paper/paper.pdf) (December 2026) reruns every
+experiment with the corrected timing: the overlay against constant allocations at its
+own average exposure, the four baselines, all nine detector subsets, the three other
+universes, and a placebo on shuffled, demeaned returns, on which the old engine still
+earns a large Sharpe ratio and the corrected one earns about zero. Reproduce it with
+
+```bash
+git worktree add /tmp/pre-fix ec8f8a9^          # the engine before the fix, for the placebo
+python revision/run.py --old-code-dir /tmp/pre-fix   # 23 backtests, about 45 minutes on 6 cores
+python revision/report.py                        # tables, figures and paper/tables/numbers.tex
+cd paper && pdflatex paper && pdflatex paper
+```
+
+The July 2026 version is kept at [`paper/archive/paper-2026-07.pdf`](paper/archive/paper-2026-07.pdf)
+as the record of what was withdrawn. `output/figures`, `output/tables` and
+`output/robustness` are from the old engine; `output/revision` holds the corrected runs.
 
 ## How it works
 
@@ -236,7 +258,7 @@ regime-adaptive-portfolio/
 
 ## Methodology Summary
 
-Every parameter in the system is estimated from data at runtime. There are zero hardcoded thresholds. The walk-forward framework ensures that at each quarterly rebalance, all estimation uses only past data:
+Window lengths and the detectors' mapping bounds are fixed in advance; everything else is estimated from data. At each quarterly rebalance the walk-forward framework re-estimates the following on past data only, and since December 2026 the weights it sets earn the next day's return:
 
 1. **Detector calibration**: CUSUM (mu, sigma from training returns), Correlation (21-day rolling pairwise), Breadth (21-day rolling sector fraction), Skewness (63-day rolling Fisher skewness)
 2. **Fuzzy aggregation**: sigmoid parameters via Brier score minimisation (L-BFGS-B with bounds), max-of-top-2 rule for composite stress
@@ -247,11 +269,11 @@ Every parameter in the system is estimated from data at runtime. There are zero 
 ## Citation
 
 Available as an SSRN preprint:
-[Abstract ID 6484679](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6484679). Its performance results are withdrawn; see [Correction (December 2026)](#correction-december-2026).
+[Abstract ID 6484679](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=6484679). The December 2026 revision replaces the earlier versions, whose performance results are withdrawn; see [Correction (December 2026)](#correction-december-2026).
 
 ```bibtex
 @article{yadav2026regime,
-  title={Multi-Scale Regime Detection with Fuzzy Aggregation for Adaptive Sector Portfolio Management},
+  title={Multi-Scale Regime Detection with Fuzzy Aggregation: Corrected Results after Removing a One-Day Look-Ahead},
   author={Yadav, Tanishk},
   year={2026},
   institution={NYU Tandon School of Engineering},

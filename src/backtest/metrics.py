@@ -93,9 +93,11 @@ def compute_metrics(
     sortino = float(excess.mean() * np.sqrt(252) / downside_std)
 
     # Drawdown series
+    # Drawdown in wealth, not in log points: a log fall of x is a wealth
+    # fall of 1 - exp(-x).
     cum_log = r.cumsum()
     peak = cum_log.cummax()
-    dd = cum_log - peak
+    dd = np.expm1(cum_log - peak)
 
     # Maximum drawdown
     max_dd = float(dd.min())

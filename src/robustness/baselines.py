@@ -94,6 +94,8 @@ def vol_targeting_strategy(
 
     # Equal-weight portfolio returns
     ew_ret = sector_ret.mean(axis=1)
+    # Returns compound in simple terms; the log series above drives signals only.
+    ew_simple = np.expm1(sector_ret).mean(axis=1)
 
     # Rolling realized vol (annualized)
     rolling_vol = ew_ret.rolling(lookback).std() * np.sqrt(252)
@@ -120,10 +122,10 @@ def vol_targeting_strategy(
         held_scale = prev_scale            # today's return is earned by yesterday's scale
 
         # Portfolio return
-        equity_ret = float(ew_ret.loc[day]) if day in ew_ret.index else 0.0
-        cash_weight = max(0.0, 1.0 - held_scale)
+        equity_ret = float(ew_simple.loc[day]) if day in ew_simple.index else 0.0
+        cash_weight = 1.0 - held_scale     # negative when levered: borrowing pays rf
         rf_day = float(rf.loc[day]) if day in rf.index else 0.0
-        day_ret = held_scale * equity_ret + cash_weight * rf_day - cost
+        day_ret = float(np.log1p(held_scale * equity_ret + cash_weight * rf_day - cost))
 
         port_returns.append(day_ret)
         prev_scale = scale
@@ -158,6 +160,8 @@ def ma_timing_strategy(
     available = [t for t in sector_tickers if t in log_ret.columns]
     sector_ret = log_ret[available]
     ew_ret = sector_ret.mean(axis=1)
+    # Returns compound in simple terms; the log series above drives signals only.
+    ew_simple = np.expm1(sector_ret).mean(axis=1)
 
     spy_price = prices[config.BENCHMARK]
     spy_sma = spy_price.rolling(ma_window).mean()
@@ -187,14 +191,14 @@ def ma_timing_strategy(
         if invested != prev_invested:
             cost = COST_FRAC  # full portfolio turnover
 
-        equity_ret = float(ew_ret.loc[day]) if day in ew_ret.index else 0.0
+        equity_ret = float(ew_simple.loc[day]) if day in ew_simple.index else 0.0
         rf_day = float(rf.loc[day]) if day in rf.index else 0.0
 
         # Today's close sets tomorrow's position; today earns yesterday's.
         if prev_invested:
-            day_ret = equity_ret - cost
+            day_ret = float(np.log1p(equity_ret - cost))
         else:
-            day_ret = rf_day - cost
+            day_ret = float(np.log1p(rf_day - cost))
 
         port_returns.append(day_ret)
         prev_invested = invested
@@ -262,7 +266,7 @@ def risk_parity_strategy(
 
         # Portfolio return (always fully invested)
         day_rets = sector_ret.loc[day].values if day in sector_ret.index else np.zeros(len(available))
-        day_ret = float(np.nansum(current_weights * day_rets)) - cost
+        day_ret = float(np.log1p(np.nansum(current_weights * np.expm1(day_rets)) - cost))
 
         port_returns.append(day_ret)
         rebal_counter += 1
@@ -300,6 +304,8 @@ def drawdown_control_strategy(
     available = [t for t in sector_tickers if t in log_ret.columns]
     sector_ret = log_ret[available]
     ew_ret = sector_ret.mean(axis=1)
+    # Returns compound in simple terms; the log series above drives signals only.
+    ew_simple = np.expm1(sector_ret).mean(axis=1)
 
     oos_start = config.WALK_FORWARD_MIN_TRAIN
     oos_idx = log_ret.index[oos_start:]
@@ -337,7 +343,8 @@ def drawdown_control_strategy(
         # The drawdown above includes today's return, so it sets tomorrow's
         # exposure; today earns yesterday's.
         cash_weight = max(0.0, 1.0 - prev_exposure)
-        day_ret = prev_exposure * equity_ret + cash_weight * rf_day - cost
+        eq_simple = float(ew_simple.loc[day]) if day in ew_simple.index else 0.0
+        day_ret = float(np.log1p(prev_exposure * eq_simple + cash_weight * rf_day - cost))
 
         port_returns.append(day_ret)
         prev_exposure = exposure
