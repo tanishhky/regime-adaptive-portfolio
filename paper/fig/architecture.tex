@@ -1,0 +1,55 @@
+% System architecture, drawn from the code (src/backtest/walk_forward.py).
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw=black!70, rounded corners=2pt, align=center, inner sep=4pt,
+              execute at begin node=\hyphenpenalty=10000\relax,
+              minimum height=9mm, fill=white},
+  det/.style={box, text width=31mm, minimum height=17mm, fill=accent!6},
+  wide/.style={box, text width=146mm},
+  mid/.style={box, text width=42mm, minimum height=11mm},
+  fix/.style={box, text width=146mm, draw=accent, very thick, fill=accent!10},
+  arr/.style={-{Stealth[length=2mm]}, black!70},
+  lab/.style={font=\scriptsize\itshape, text=black!60}
+]
+\node[wide] (data) {\textbf{Data}\\ Daily closes of 11 S\&P 500 sector ETFs and SPY; Fama-French daily risk-free rate};
+
+\node[det, below=7mm of data, xshift=-56.5mm] (cusum) {\textbf{CUSUM}\\ z-scored SPY returns\\ (magnitude)};
+\node[det, right=4mm of cusum] (corr) {\textbf{Correlation}\\ 21-day mean pairwise\\ (structure)};
+\node[det, right=4mm of corr] (breadth) {\textbf{Breadth}\\ 21-day share of sectors down\\ (participation)};
+\node[det, right=4mm of breadth] (skew) {\textbf{Skewness}\\ 63-day, SPY\\ (left tail)};
+
+\node[wide, below=7mm of corr.south east, anchor=north] (fuzzy)
+  {\textbf{Fuzzy consensus}\\ Sigmoid membership per detector, shape fitted by Brier score on the training window;\\
+   $P(\text{stress})$ = second-largest membership, so two detectors must agree};
+
+\node[mid, below=7mm of fuzzy.south west, anchor=north west] (garch) {\textbf{GARCH(1,1)-$t$}\\ sector conditional volatility};
+\node[mid, right=5mm of garch] (ou) {\textbf{Ornstein-Uhlenbeck}\\ recovery half-life};
+\node[mid, right=5mm of ou] (cls) {\textbf{Baskets}\\ A tactical, B avoid, C core};
+
+\node[wide, below=7mm of ou] (port)
+  {\textbf{Portfolio}\\ Inverse-volatility base weights summing to one; basket rules scale them down
+   under stress;\\ the shortfall below one is cash earning the risk-free rate};
+
+\node[fix, below=6mm of port] (exec)
+  {\textbf{Execution (corrected)}\\ Weights set at the close of day $t$ earn the return of day $t+1$;
+   10 bp per unit of weight traded.\\ The July version paid them the return of day $t$, the day whose
+   close they were computed from.};
+
+\node[wide, below=6mm of exec] (wf)
+  {\textbf{Walk-forward}\\ 504-day minimum training window, 63-day steps; every fitted quantity re-estimated on past data at each step};
+
+\draw[arr] (data.south) -- ++(0,-3.5mm) -| (cusum.north);
+\draw[arr] (data.south) -- ++(0,-3.5mm) -| (corr.north);
+\draw[arr] (data.south) -- ++(0,-3.5mm) -| (breadth.north);
+\draw[arr] (data.south) -- ++(0,-3.5mm) -| (skew.north);
+\foreach \n in {cusum, corr, breadth, skew}
+  \draw[arr] (\n.south) -- (\n.south |- fuzzy.north);
+\draw[arr] (garch) -- (ou);
+\draw[arr] (ou) -- (cls);
+\draw[arr] (cls.south) -- (cls.south |- port.north);
+\draw[arr] (fuzzy.west) -- ++(-5mm,0) |- (port.west);
+\node[lab, left] at ($(fuzzy.west)+(-5mm,-17mm)$) {$P(\text{stress})$};
+\draw[arr] (port) -- (exec);
+\draw[arr] (exec) -- (wf);
+\draw[arr] (wf.east) -- ++(6mm,0) |- (data.east) node[lab, pos=0.25, right, align=left] {re-fit\\ each step};
+\end{tikzpicture}

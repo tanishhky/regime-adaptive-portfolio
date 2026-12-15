@@ -9,6 +9,8 @@ paper/*
 !paper/*.tex
 !paper/*.pdf
 !paper/fig/
+!paper/tables/
+!paper/archive/
 !output/.gitkeep
 .claude/
 prompt.md

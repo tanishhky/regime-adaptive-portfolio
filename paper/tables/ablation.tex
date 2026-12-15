@@ -1,0 +1,18 @@
+\begin{tabular}{llrrrrr}
+\toprule
+Detectors & Rule & Sharpe & Worst & Average & Days with & Sharpe of the \\
+& & & drawdown & exposure & $P(\text{stress})>0.5$ & matched SPY mix \\
+\midrule
+All four (2-of-4) & top-2 & 0.24 & $-$12.3\% & 39\% & 29\% & 0.58 \\
+\midrule
+CUSUM only & top-1 & 0.23 & $-$13.0\% & 42\% & 4\% & 0.58 \\
+Correlation only & top-1 & 0.02 & $-$10.7\% & 28\% & 51\% & 0.58 \\
+Breadth only & top-1 & 0.01 & $-$16.3\% & 35\% & 31\% & 0.58 \\
+Skewness only & top-1 & 0.14 & $-$13.3\% & 37\% & 20\% & 0.58 \\
+\midrule
+Without CUSUM & top-2 & 0.17 & $-$10.5\% & 37\% & 28\% & 0.58 \\
+Without correlation & top-2 & 0.16 & $-$11.2\% & 41\% & 9\% & 0.58 \\
+Without breadth & top-2 & 0.19 & $-$13.0\% & 40\% & 12\% & 0.58 \\
+Without skewness & top-2 & 0.21 & $-$12.2\% & 39\% & 22\% & 0.58 \\
+\bottomrule
+\end{tabular}

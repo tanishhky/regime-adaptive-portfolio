@@ -1,755 +1,576 @@
 \documentclass[11pt]{article}
 \usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
 \usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{algorithm}
-\usepackage{algorithmic}
-\usepackage{multirow}
 \usepackage{natbib}
 \usepackage{caption}
-\usepackage{subcaption}
 \usepackage{float}
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
 \usepackage[hidelinks]{hyperref}
 \usepackage{titlesec}
 
 \definecolor{accent}{HTML}{B07D1F}
 \titleformat{\section}{\large\bfseries\color{accent}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
 \captionsetup{font=small, labelfont=bf}
+\setlist{itemsep=2pt, topsep=4pt}
 
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\itshape Regime-Adaptive Portfolio}
+\fancyhead[L]{\footnotesize\itshape Regime detection overlay: corrected results}
 \fancyhead[R]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0.3pt}
 
-% Figures are in paper/fig/ or output/figures/
-\graphicspath{{fig/}{paper/fig/}{../output/figures/}{output/figures/}}
+\graphicspath{{fig/}}
+\input{tables/numbers.tex}
 
-\title{\textbf{Multi-Scale Regime Detection with Fuzzy Aggregation\\for Adaptive Sector Portfolio Management}}
+\title{\textbf{Multi-Scale Regime Detection with Fuzzy Aggregation:\\
+Corrected Results after Removing a One-Day Look-Ahead}}
 
 \author{
-Tanishk Yadav\thanks{ORCID: 0009-0006-2382-9411.}\\
+Tanishk Yadav\thanks{ORCID: 0009-0006-2382-9411. Code, data scripts and every
+number in this version: \url{https://github.com/tanishhky/regime-adaptive-portfolio}.}\\
 \textit{MS Financial Engineering}\\
 NYU Tandon School of Engineering\\
 New York, NY, USA
 }
 
-\date{July 2026}
+\date{December 2026\\[2pt]
+\small This version replaces the versions of April and July 2026, whose
+performance results are withdrawn.}
 
 \begin{document}
 
 \maketitle
 \thispagestyle{fancy}
 
-% ─── ABSTRACT ────────────────────────────────────────────────────────────────
 \begin{abstract}
 \noindent
-We propose a multi-scale regime detection framework that fuses four
-\emph{orthogonal} stress detectors - CUSUM sequential analysis on
-z-score returns (magnitude), rolling cross-sector correlation
-(structure / contagion), market breadth (participation), and rolling
-return skewness (left-tail asymmetry) - into a unified stress
-probability via sigmoid-membership fuzzy inference. Crucially, the
-aggregator uses a \emph{max-of-top-2} rule: it returns the
-second-largest membership, so at least two orthogonal detectors must
-agree before the system acts, structurally suppressing single-detector
-false alarms. The composite signal drives an adaptive sector portfolio
-that classifies eleven S\&P~500 sector ETFs into three baskets
-(Tactical, Avoid, Core) by GARCH(1,1)-$t$ conditional-volatility
-terciles and Ornstein-Uhlenbeck recovery half-life, with implicit cash
-allocation as the primary risk-reduction mechanism. In a walk-forward
-backtest (2009-2025, quarterly recalibration, 10 bps/trade, zero
-look-ahead), the framework is best understood as a
-\emph{capital-preservation overlay}: it holds maximum drawdown to
-$-6.2\%$ (versus $-41.7\%$ for SPY) at $4.6\%$ annualized volatility,
-for a Sharpe of $0.97$ (versus SPY's $0.58$) and Calmar $0.94$.
-Benchmarked honestly, simple trend rules achieve higher \emph{raw}
-Sharpe on the SPY universe; the architecture's distinctive value is
-\emph{generalization} - applied unchanged to factor portfolios and
-international equities it scores Sharpe $1.21$ and $1.04$ against
-$0.51$ and $0.11$ for equal-weight, where a single index-tuned rule
-would not transfer. All parameters are estimated from data with zero
-look-ahead bias enforced throughout.
+Earlier versions of this paper reported that a regime-detection overlay on
+the eleven S\&P~500 sector ETFs held its worst drawdown to $-6.2\%$, against
+$-41.7\%$ for SPY, with a Sharpe ratio of 0.97, and that it carried over to
+factor and international universes with Sharpe ratios of 1.21 and 1.04.
+Those results came from an execution error. Weights computed at the close
+of day $t$, from data that included day $t$, were paid the return of day
+$t$. This version fixes the timing so that each day is earned by the
+weights set at the previous close, and reruns every experiment. From
+\WinStart\ to \WinEnd\ the overlay earns a Sharpe ratio of \OvSharpe\ with a
+worst drawdown of \OvDD, at an average equity exposure of \Exposure. Holding
+SPY at that exposure, with the rest in cash, earns \MixSharpe\ with a worst
+drawdown of \MixDD. A placebo shows the size of the error: on shuffled,
+demeaned returns, where nothing can be forecast, the original engine earns
+a mean Sharpe ratio of \PlPreMean\ across \PlN\ paths, and the corrected
+engine earns \PlFixMean. The detector design is unchanged and is described
+in full. Its corrected returns do not beat a constant allocation at the same
+average exposure.
 
 \medskip
-\noindent\textbf{Keywords:} regime detection, fuzzy consensus, portfolio management, capital preservation, CUSUM, cross-asset generalization, GARCH, walk-forward validation, implicit cash allocation
+\noindent\textbf{Keywords:} look-ahead bias, backtest validation, placebo
+test, regime detection, fuzzy consensus, CUSUM, walk-forward validation
+
+\noindent\textbf{JEL:} C52, C53, G11, G17
 \end{abstract}
 
-% ─── INTRODUCTION ────────────────────────────────────────────────────────────
+% =========================================================================
 \section{Introduction}
 
-Financial markets exhibit regime-dependent behavior characterized by
-distinct periods of calm, transition, and stress
-\citep{hamilton1989}.  Traditional portfolio strategies that assume
-stationary return dynamics suffer significant drawdowns during regime
-shifts, as the 2008 Global Financial Crisis, the 2020 COVID-19 crash,
-and the 2022 interest rate hiking cycle demonstrated.  Even
-diversified portfolios that hold all sectors with equal or
-risk-proportional weights cannot avoid the synchronous drawdowns
-that characterize systemic stress events.
+This paper describes an overlay that cuts equity exposure when market
+stress builds. Four detectors read different features of the market: the
+size of recent moves, the correlation between sectors, the share of
+sectors falling, and the skew of returns. A fuzzy consensus rule turns
+their readings into a probability of stress, and acts only when at least
+two detectors agree. The portfolio holds the eleven S\&P~500 sector ETFs
+and moves the rest to cash.
 
-The central challenge in regime-adaptive portfolio management is
-\emph{timely} and \emph{reliable} regime detection.  Individual
-detectors operate on different time-scales and suffer from distinct
-failure modes: short-term indicators produce false alarms during
-idiosyncratic volatility, while long-term models react too slowly to
-protect against rapid drawdowns.  The secondary challenge is
-translating regime signals into portfolio actions that actually reduce
-risk: a system that detects stress but merely redistributes weight
-among risky assets - rather than moving to cash - provides limited
-drawdown protection.
+The April and July 2026 versions of this paper reported that the overlay
+avoided most of every drawdown from 2009 to 2025. Those results were wrong.
+The backtest let the weights chosen at the close of each day earn that
+same day's return. A detector that sees a large fall at the close can then
+move to cash and be credited with avoiding the fall it has just observed.
+The error ran through the main backtest, the calibration of the overlay's
+entry and exit thresholds, and three of the four baseline strategies.
 
-This paper addresses both challenges.  We propose an ensemble
-architecture that fuses four \emph{orthogonal} stress detectors through
-a weightless fuzzy consensus rule, combined with an adaptive basket
-allocation framework where implicit cash allocation serves as the
-primary risk-reduction mechanism.
+This version does three things. Section~\ref{sec:error} sets out the error,
+why it favors a de-risking rule so strongly, and how it was fixed and
+tested. Section~\ref{sec:results} reruns every experiment from the earlier
+versions with the corrected engine and scores each one against a constant
+allocation at the same average exposure, the benchmark that isolates the
+value of timing. Section~\ref{sec:placebo} gives a placebo that exposes the
+error directly: the original engine earns a large Sharpe ratio on returns
+that contain no information about the future.
 
-Our contributions are fourfold:
-\begin{enumerate}[itemsep=2pt]
-    \item A four-detector ensemble spanning complementary, orthogonal
-          dimensions of stress - CUSUM on z-score-standardized returns
-          (magnitude, scale-invariant), cross-sector correlation
-          (structure), market breadth (participation), and rolling
-          return skewness (left-tail asymmetry, leading).
-    \item A \emph{weightless} fuzzy aggregator: per-detector sigmoid
-          memberships are Brier-calibrated against realized drawdowns,
-          and the composite is the second-largest membership (a
-          max-of-top-2, 2-of-4 consensus). No single detector can act
-          alone, structurally suppressing false alarms with no detector
-          weights to over-fit.
-    \item A tercile-based basket construction that classifies sector
-          ETFs using GARCH(1,1)-$t$ conditional volatility and
-          Ornstein-Uhlenbeck recovery dynamics, with graduated
-          Core-basket response to extreme stress.
-    \item An implicit cash mechanism where stress-induced weight
-          reduction produces sub-unity portfolio allocation, the
-          deficit earning the risk-free rate rather than being
-          redistributed to other risky assets.
-\end{enumerate}
+The corrected answer is negative. The overlay lowers volatility and
+drawdowns because it holds less equity on average, not because it holds
+less at the right times. Appendix~\ref{app:july} lists each withdrawn
+figure next to its corrected value.
 
-% ─── RELATED WORK ────────────────────────────────────────────────────────────
-\section{Related Work}
+% =========================================================================
+\section{The error and the fix}
+\label{sec:error}
 
-\citet{hamilton1989} introduced Markov-switching models for business
-cycle analysis, establishing the foundation for regime-based asset
-allocation.  \citet{ang2002} extended this framework to international
-asset allocation, demonstrating that regime-switching models can
-improve out-of-sample portfolio performance when properly calibrated.
-A persistent challenge is that single-scale detectors miss signals
-outside their native frequency range, motivating multi-scale ensemble
-approaches.
+\subsection{What the engine did}
 
-\citet{gradojevic2013} demonstrated the effectiveness of fuzzy logic
-systems for financial decision-making under uncertainty.  The
-sigmoid-membership fuzzy framework \citep{takagi1985} provides a
-principled approach to combining multiple information sources with
-calibratable membership functions.  Our work adapts this with a
-\emph{weightless} max-of-top-2 consensus - calibrating only membership
-shape parameters, with no detector weights - to
-prevent degenerate solutions.
+Let $w_{i,t}$ be the weight in sector $i$ chosen at the close of day $t$
+and $r_{i,t}$ the log return of sector $i$ from the close of $t-1$ to the
+close of $t$. A strategy that trades at the close earns, on day $t$,
+\begin{equation}
+  r^{p}_{t} = \sum_i w_{i,t-1}\, r_{i,t} + \Bigl(1 - \sum_i w_{i,t-1}\Bigr) r^{f}_{t}
+  - c\,\sum_i \bigl|w_{i,t-1} - w_{i,t-2}\bigr| ,
+  \label{eq:correct}
+\end{equation}
+where $r^{f}_{t}$ is the risk-free rate and $c$ the cost per unit traded.
+The weights that earn day $t$ were fixed before day $t$ began. The earlier
+engine instead computed
+\begin{equation}
+  r^{p}_{t} = \sum_i w_{i,t}\, r_{i,t} + \Bigl(1 - \sum_i w_{i,t}\Bigr) r^{f}_{t}
+  - c\,\sum_i \bigl|w_{i,t} - w_{i,t-1}\bigr| ,
+  \label{eq:wrong}
+\end{equation}
+with $w_{i,t}$ a function of the detectors' readings at the close of day
+$t$, and therefore of $r_{i,t}$ itself.
 
-\citet{nystrup2017} showed that regime-based asset allocation
-outperforms static strategies when the regime model is properly
-calibrated.  \citet{kirby2012} demonstrated that simple timing
-strategies based on inverse-volatility weighting outperform na\"ive
-diversification.  Our framework builds on inverse-volatility weighting
-as the base allocation and adds regime-dependent scaling with an
-implicit cash buffer.
+\subsection{Why one day is enough}
 
-\citet{page1954} introduced the CUSUM procedure for sequential change
-detection.  \citet{killick2012} proposed the PELT algorithm for
-optimal change-point detection with linear computational cost.
-\citet{siegmund1985} derived ARL approximations for setting CUSUM
-decision thresholds.  We apply CUSUM to z-score-standardized returns
-to achieve scale-invariant detection thresholds.
+For most strategies a one-day look-ahead adds a little noise. For a
+de-risking overlay it adds a great deal, because the detectors respond to
+exactly the days that matter most. A large fall raises the CUSUM statistic,
+pushes more sectors below zero over the trailing window, and lifts
+cross-sector correlation, all at that day's close. Under
+equation~\eqref{eq:wrong} the overlay cuts exposure on that close and is
+paid the fall at the reduced exposure. It avoids the loss that caused it to
+act. The same timing pays the overlay for re-entering on the close of a
+strong up day. The result looks like a crash-avoidance rule with an
+uncanny sense of timing, which is what the earlier versions reported.
 
-% ─── ARCHITECTURE ────────────────────────────────────────────────────────────
-\section{System Architecture}
+The size of the effect can be measured on the corrected engine's own
+decisions. Paying the weights chosen at each close the return of that same
+day, with nothing else changed and no trading costs, raises the Sharpe ratio
+from \OvZeroSharpe\ to \SameDaySharpe\ and shrinks the worst drawdown to
+\SameDayDD. The earlier engine went further, to 0.97 after costs, because
+its entry and exit thresholds were also chosen under the same error
+(Section~\ref{sec:where}).
 
-Figure~\ref{fig:architecture} presents the complete system architecture.
-The framework operates in four layers: data acquisition, multi-scale
-detection with fuzzy aggregation, asset characterization and
-classification, and adaptive portfolio construction with implicit cash
-allocation.  All parameters are re-estimated at each quarterly
-walk-forward step using only past data, ensuring zero lookahead bias.
+\subsection{Where it ran}
+\label{sec:where}
+
+The same timing appeared in five places: the walk-forward loop; the
+simulation inside the threshold calibration, which picks the entry and exit
+thresholds that maximize in-sample Sharpe and so learned to exploit the
+error; and the volatility-targeting, 200-day moving average and
+drawdown-control baselines. The equal-weight and inverse-volatility
+baselines rebalance on a fixed schedule and were not affected.
+
+A test in the repository already guarded the calibration against using
+future data. It did not cover execution. A model can be calibrated only on
+the past and still be paid with the present.
+
+\subsection{A second, smaller error}
+
+The earlier versions measured drawdowns on cumulative log returns. A fall
+of $x$ in log terms is a fall of $1 - e^{-x}$ in wealth, so log drawdowns
+overstate large losses. SPY's worst drawdown over the sample was reported
+as $-41.7\%$; in wealth it is \SpyDD. All drawdowns in this version are
+measured on wealth.
+
+\subsection{The fix and the tests}
+
+Every decision loop now follows equation~\eqref{eq:correct}. Two tests
+guard it. The first alters only the last day's prices and requires every
+earlier portfolio return, and the weights that earn the last day, to stay
+the same. It fails on the earlier engine and passes on the corrected one.
+The second is the placebo of Section~\ref{sec:placebo}.
+
+% =========================================================================
+\section{The system}
+\label{sec:system}
+
+The design is unchanged from the earlier versions. Figure~\ref{fig:arch}
+replaces the July architecture diagram, which showed three detectors that
+had already been retired from the code.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{architecture.png}
-\caption{System architecture.  Four detectors spanning 5-day to
-252+-day horizons feed into a Brier-score-optimized fuzzy aggregator.
-The composite stress probability drives adaptive basket allocation
-with implicit cash as the risk-reduction mechanism.  All parameters
-are re-estimated at each walk-forward step.}
-\label{fig:architecture}
+\resizebox{\textwidth}{!}{\input{fig/architecture.tex}}
+\caption{System architecture. Every fitted quantity is re-estimated at
+each 63-day walk-forward step from data before that step.}
+\label{fig:arch}
 \end{figure}
 
-% ─── METHODOLOGY ─────────────────────────────────────────────────────────────
-\section{Methodology}
+\subsection{Detectors}
 
-\subsection{Multi-Scale Detector Ensemble}
+\paragraph{CUSUM.} Following \citet{page1954}, the detector accumulates
+standardized SPY returns $z_t = (r_t - \hat\mu_0)/\hat\sigma$, with mean
+and standard deviation from the training window, in upper and lower sums
+$S^{\pm}_t = \max(0, S^{\pm}_{t-1} \pm z_t - k)$ with $k = 0.5$. The
+decision threshold $h = (\ln \text{ARL}_0 + 1.166)/\delta$ with $\delta = 1$
+and $\text{ARL}_0 = 252$ \citep{siegmund1985} gives $h \approx 6.70$. The
+signal is $\min(\max(S^+_t, S^-_t)/h, 1)$. Standardizing makes the
+threshold independent of the return scale.
 
-We deploy four detectors targeting complementary time-scales.  All
-parameters are estimated from training data at each walk-forward step.
-Figure~\ref{fig:regime} illustrates the coordinated response of all
-four detectors over the full out-of-sample period, demonstrating how
-their complementary time-scales capture different aspects of market
-stress.
+\paragraph{Correlation.} The mean pairwise Pearson correlation of the
+sector ETFs over 21 days, mapped linearly from $[0.10, 0.60]$ to $[0, 1]$
+and clipped. When this signal exceeds 0.5 the core basket is also cut.
 
-\subsubsection{CUSUM Sequential Detector (5-10 day)}
-Following \citet{page1954}, we maintain upward and downward CUSUM
-accumulators on \emph{z-score-standardized} returns:
+\paragraph{Breadth.} The share of sectors with a negative 21-day return,
+mapped linearly from $[0.05, 0.50]$ to $[0, 1]$.
+
+\paragraph{Skewness.} The 63-day sample skewness of SPY returns, mapped
+from $[-0.8, 0]$ to $[1, 0]$, so that a more negative skew gives a higher
+signal.
+
+\subsection{Fuzzy consensus}
+
+Each signal $x_i$ passes through a sigmoid membership
+$\mu_i = 1/(1 + e^{-a_i (x_i - c_i)})$. The probability of stress is the
+second-largest membership,
 \begin{equation}
-    z_t = \frac{r_t - \hat{\mu}_0}{\hat{\sigma}_{\text{train}}}
+  P(\text{stress})_t = \mu_{(2),t}, \qquad \mu_{(1),t} \ge \mu_{(2),t} \ge \mu_{(3),t} \ge \mu_{(4),t},
 \end{equation}
-\begin{align}
-    S_t^+ &= \max(0,\; S_{t-1}^+ + z_t - k) \\
-    S_t^- &= \max(0,\; S_{t-1}^- - z_t - k)
-\end{align}
-where $\hat{\mu}_0$ and $\hat{\sigma}_{\text{train}}$ are the mean and
-standard deviation of training-window returns, $k = 0.5$ (detecting a
-1$\sigma$ shift in standardized space), and the decision threshold is
-$h = (\ln(\text{ARL}_0) + 1.166) / \delta$ with $\delta = 1$ per
-\citet{siegmund1985}, yielding $h \approx 6.70$ for a target average
-run length of 252 trading days.  The signal is
-$\min(\max(S_t^+, S_t^-)/h,\; 1)$.
+so no single detector can move the portfolio. The shape parameters
+$a_i \in [1, 50]$ and $c_i \in [0.05, 0.95]$ minimize the Brier score
+\citep{brier1950} of $P(\text{stress})$ against an indicator that the
+training window's next 21 days contain a drawdown beyond its 10th
+percentile. There are no detector weights.
 
-Operating in z-score space makes the threshold \emph{scale-invariant}: a
-single $-5\%$ daily return (approximately $z = -4.2$) produces a signal
-of $\sim\!0.55$, while three consecutive $-2\%$ days ($z \approx -1.7$
-each) yield a signal of $\sim\!0.54$.  Under the original raw-return
-formulation, the threshold was approximately 558, requiring over
-12{,}000 consecutive crash days to trigger - rendering the detector
-inoperative.
+\subsection{Baskets, weights and cash}
 
-\subsubsection{Cross-Sector Correlation (21-day)}
-We compute the average pairwise Pearson correlation across the eleven
-sector ETFs over a rolling 21-day window. Rising average correlation
-signals diversification collapse and contagion - a dimension of stress
-distinct in kind from return magnitude. The raw correlation is mapped
-linearly from $[0.10, 0.60]$ to $[0,1]$ and clipped. This detector also
-serves as a structural-break proxy: when its signal exceeds $0.5$,
-Basket~C (core holdings) is zeroed.
+At each step the sectors are sorted by GARCH(1,1)-$t$ conditional
+volatility \citep{bollerslev1986} and by the half-life of an
+Ornstein-Uhlenbeck fit to their drawdowns \citep{uhlenbeck1930}. High- and
+middle-volatility sectors that recover faster than the median are tactical
+(basket A): they are sold when $P(\text{stress})$ crosses an entry
+threshold and bought back below an exit threshold. High-volatility sectors
+that recover slowly are avoided (basket B): their weight is scaled by
+$1 - P(\text{stress})$. Low-volatility sectors are core (basket C): held in
+full until $P(\text{stress})$ exceeds 0.7, then scaled down linearly to
+zero at 1.0.
 
-\subsubsection{Market Breadth (21-day)}
-Breadth measures \emph{participation}: the fraction of the eleven
-sectors with negative cumulative returns over a rolling 21-day window,
-mapped linearly from $[0.05, 0.50]$ to $[0,1]$. It is orthogonal to
-CUSUM because it captures \emph{how many} sectors are declining, not
-how far any single one has moved - broad, shallow weakness scores high
-here while one violent sector move does not.
+Base weights are inverse volatility \citep{kirby2012}, normalized to sum to
+one before any scaling. Scaling only removes weight, so the shortfall below
+one is cash and earns the risk-free rate. The entry and exit thresholds are
+chosen by grid search to maximize the Sharpe ratio on the training window,
+now simulated with the corrected timing.
 
-\subsubsection{Return Skewness (63-day)}
-We compute the 63-day rolling Fisher skewness of benchmark (SPY)
-returns, mapped from $[-0.8, 0]$ to $[1, 0]$ so that strongly negative
-skew yields a high signal. Left-tail fattening frequently precedes
-realized drawdowns, making this the ensemble's leading-indicator
-dimension. Like the other detectors, its mapping bounds are fixed a
-priori; no parameter is tuned on test data.
+\subsection{Walk-forward}
 
-\subsection{Fuzzy Aggregation Framework}
+The first 504 trading days train the model. Each step then re-estimates
+every fitted quantity on all data before the step and trades the next 63
+days out of sample. Trading costs are 10 basis points per unit of weight
+traded.
 
-Each detector signal $x_i \in [0,1]$ passes through a calibrated
-sigmoid membership function:
-\begin{equation}
-    \mu_i(x_i) = \frac{1}{1 + \exp(-a_i(x_i - c_i))}
-\end{equation}
-where $a_i$ (steepness) and $c_i$ (crossover point) are per-detector
-parameters. Rather than a weighted sum, the composite stress
-probability is the \emph{second-largest} membership - a max-of-top-2,
-or 2-of-4 consensus, rule:
-\begin{equation}
-    P(\text{stress}) = \mu_{(2)}, \qquad
-    \mu_{(1)} \ge \mu_{(2)} \ge \mu_{(3)} \ge \mu_{(4)} .
-\end{equation}
-This requires at least two of the four orthogonal detectors to show
-elevated stress before the system acts: a single detector firing - a
-likely false alarm - leaves the second-largest membership low. The
-design is deliberately \emph{weightless}; there are no detector weights
-to over-fit, only the sigmoid shape parameters are learned, and no
-single detector can move the portfolio on its own.
+% =========================================================================
+\section{Data and evaluation}
+\label{sec:data}
 
-The sigmoid parameters $\{a_i, c_i\}$ are calibrated by minimizing the
-Brier score \citep{brier1950} against realized drawdowns in the
-training window:
-\begin{equation}
-    \mathcal{L}_{\text{Brier}} = \frac{1}{T}\sum_{t=1}^{T}
-    \bigl(P_{\text{stress},t} - D_t\bigr)^2
-\end{equation}
-where $D_t = 1$ if a drawdown exceeding the 10th percentile of
-training-window drawdowns occurs within the next 21 trading days.
-Optimization uses L-BFGS-B with bounds $a_i \in [1, 50]$ and
-$c_i \in [0.05, 0.95]$.
+\paragraph{Data.} Daily closing prices of the eleven sector SPDR ETFs and
+SPY from Yahoo Finance, January 2007 to December 2025, and the daily
+risk-free rate from the Fama-French five-factor file \citep{fama2015}.
+Closing prices are not adjusted for dividends, so every strategy and every
+benchmark here is measured on price returns. The real estate and
+communication services ETFs start in 2015 and 2018 and enter the universe
+when their data begin. The out-of-sample period runs from \WinStart\ to
+\WinEnd, \NDays\ trading days.
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{membership_functions.png}
-\caption{Calibrated sigmoid membership functions for each detector. The
-crossover point $c$ (dashed line) marks where stress membership equals
-0.5. The composite stress signal is the \emph{second-largest} of the
-four memberships (2-of-4 consensus), so at least two orthogonal
-detectors must agree before the system de-risks.}
-\label{fig:membership}
-\end{figure}
+\paragraph{Scoring.} The Sharpe ratio is the annualized mean over the
+annualized standard deviation of daily log returns in excess of the
+risk-free rate. Drawdowns are on wealth. These rules apply to every number
+in this version.
 
-\subsection{Asset Characterization}
+\paragraph{The matched mix.} An overlay that holds \Exposure\ equity on
+average will have lower volatility and shallower drawdowns than a fully
+invested portfolio whether its timing is good or not. The question is
+whether it beats a portfolio that holds the same average exposure every
+day. The matched mix does that: it holds the overlay's average exposure in
+SPY, or in the inverse-volatility sector portfolio the overlay starts from,
+and the rest in cash, rebalanced daily without cost.
 
-\subsubsection{GARCH(1,1)-$t$ Conditional Volatility}
-For each sector ETF, we estimate \citep{bollerslev1986, engle1982}:
-\begin{equation}
-    \sigma_t^2 = \omega + \alpha\varepsilon_{t-1}^2
-               + \beta\sigma_{t-1}^2, \quad
-    z_t \sim t_\nu
-\end{equation}
-yielding conditional VaR(99\%) =
-$\hat{\mu} + \hat{\sigma}_t \cdot t_\nu^{-1}(0.01) \cdot
-\sqrt{(\nu-2)/\nu}$.
+\paragraph{Inference.} Differences in Sharpe ratios are tested with the
+stationary bootstrap of \citet{politis1994}, resampling the paired daily
+returns of the two strategies in blocks of mean length 21 days, 5{,}000
+times. The $p$-value is two-sided and the interval is the 2.5th to 97.5th
+percentile of the bootstrap distribution.
 
-\subsubsection{Ornstein-Uhlenbeck Recovery Half-Life}
-We model drawdown recovery as a discretized OU
-process \citep{uhlenbeck1930}:
-\begin{equation}
-    \Delta X_t = \kappa(\theta - X_{t-1})\Delta t + \varepsilon_t
-\end{equation}
-The half-life $\ln(2)/\kappa$ measures recovery speed.  Sectors with
-$\kappa \leq 0$ are flagged as non-mean-reverting.
+% =========================================================================
+\section{A placebo for execution look-ahead}
+\label{sec:placebo}
 
-\subsection{Adaptive Basket Construction}
-
-At each rebalance date, sectors are classified into three baskets using
-data-driven boundaries.  We use \emph{tercile} boundaries on
-conditional volatility (33rd and 67th percentiles of the
-cross-sectional vol distribution) combined with median half-life:
-
-\begin{itemize}[itemsep=4pt]
-    \item \textbf{Basket~A (Tactical):} Top or middle tercile vol with
-          fast recovery ($\text{HL} < \text{median}$).  Liquidated
-          when $P(\text{stress})$ exceeds the calibrated entry
-          threshold; re-entered when $P(\text{stress})$ falls below
-          the exit threshold.
-    \item \textbf{Basket~B (Avoid):} Top tercile vol with slow
-          recovery ($\text{HL} \geq \text{median}$).  Continuously
-          de-risked: $w_i = w_i^{\text{base}} \cdot
-          (1 - P(\text{stress}))$.
-    \item \textbf{Basket~C (Core):} Bottom tercile vol.  Held at
-          full weight through mild stress.  Above
-          $P(\text{stress}) = 0.7$, graduated linear scaling:
-          \begin{equation}
-              w_i = w_i^{\text{base}} \cdot
-              \max\!\left(0,\;
-              \frac{1 - P(\text{stress})}{0.3}\right)
-          \end{equation}
-          This preserves stability during moderate corrections while
-          enabling full de-risking during tail events.
-\end{itemize}
-
-Figure~\ref{fig:scatter} shows the resulting classification landscape.
-Energy (XLE), with high conditional VaR and fast recovery, is
-classified as Tactical (Basket~A).  Financials (XLF) and Consumer
-Discretionary (XLY), with high VaR but slower recovery, fall into
-Avoid (Basket~B).  The remaining sectors cluster in the low-risk
-quadrant as Core (Basket~C).
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.85\textwidth]{asset_scatter.png}
-\caption{Sector ETF basket classification based on conditional
-$|\text{VaR}(99\%)|$ (x-axis) and OU recovery half-life (y-axis).
-Data-driven boundaries (tercile vol boundaries and median half-life)
-determine basket assignment.  XLE (fast recovery, high vol) is
-Tactical; XLF and XLY (slow recovery, high vol) are Avoid; the
-remaining low-vol sectors are Core.}
-\label{fig:scatter}
-\end{figure}
-
-Base weights are computed using inverse-volatility weighting
-\citep{kirby2012} \emph{normalized to sum to 1.0 before any stress
-scaling is applied}.  This normalization is critical: it ensures that
-the stress-scaled weights have an interpretable sum less than or equal
-to 1.0, where the deficit represents implicit cash.
-
-\subsection{Implicit Cash Allocation}
-
-The portfolio's risk-reduction mechanism operates through implicit
-cash.  After basket-specific stress scaling, the sum of portfolio
-weights is:
-\begin{equation}
-    W_{\text{total}} = \sum_{i} w_i \leq 1.0
-\end{equation}
-The deficit $1 - W_{\text{total}}$ earns the daily risk-free rate.
-This design avoids a critical pitfall of weight-normalization
-approaches: when stressed assets are de-weighted and the result is
-renormalized to sum to 1.0, the freed capacity is \emph{redistributed}
-to remaining assets, potentially increasing concentration risk during
-the exact periods when diversification matters most.  By allowing
-sub-unity exposure, the system genuinely reduces market risk during
-stress.
-
-\subsection{Walk-Forward Validation}
-
-The entire system is validated using expanding-window walk-forward
-analysis with a 504-day (2-year) minimum training window and
-63-day (quarterly) out-of-sample steps.  At each step, \emph{all}
-parameters are re-estimated from training data only: detector
-calibration, fuzzy membership optimization, GARCH fitting, half-life
-estimation, basket classification, and entry/exit threshold
-calibration.  The threshold calibration uses a grid search over the
-training-window Sharpe ratio.  Transaction costs of 10 basis points
-per trade are applied to all weight changes.
-
-% ─── RESULTS ─────────────────────────────────────────────────────────────────
-\section{Results}
-
-\subsection{Data}
-
-We use daily close prices for eleven S\&P~500 sector ETFs (XLK, XLF,
-XLE, XLV, XLI, XLY, XLP, XLU, XLRE, XLB, XLC) plus SPY as benchmark,
-spanning January 2007 to December 2025.  Fama-French five-factor
-data \citep{fama2015} provides the daily risk-free rate.  The
-out-of-sample evaluation period covers 4{,}274 trading days from
-January 2009 to December 2025.
-
-\subsection{Portfolio Performance}
+A backtest that cannot see the future cannot profit from returns that
+contain no information about the future. We build such returns from the
+real data. The daily log returns of SPY and the nine sector ETFs with a
+full history are demeaned, so that no asset has drift, and whole days are
+shuffled, so that the cross-section of each day survives but its order in
+time does not. Prices rebuilt from these returns have realistic volatility,
+correlation and fat tails, and no exploitable timing. Any strategy run on
+them should earn a Sharpe ratio near zero, within sampling noise: a 95\% band of
+about $\pm 0.5$ over 17 years.
 
 \begin{table}[H]
-\caption{Walk-Forward Out-of-Sample Performance (2009-2025)}
-\label{tab:performance}
-\centering
-\begin{tabular}{lcc}
-\toprule
-\textbf{Metric}     & \textbf{Regime-Adaptive} & \textbf{SPY B\&H} \\
-\midrule
-Ann.\ Return        & 5.80\%             & 11.79\%   \\
-Ann.\ Volatility    & \textbf{4.64\%}    & 17.98\%   \\
-Sharpe Ratio        & \textbf{0.97}      & 0.58      \\
-Sortino Ratio       & \textbf{1.02}      & 0.54      \\
-Calmar Ratio        & \textbf{0.94}      & 0.28      \\
-Max Drawdown        & \textbf{$-$6.20\%} & $-$41.71\%\\
-Max DD Duration     & 354d               & 512d      \\
-Ann.\ Turnover      & 9.85               & -       \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Table~\ref{tab:performance} summarizes the out-of-sample results. The
-system is best read as a \emph{capital-preservation overlay}: it holds
-maximum drawdown to $-6.2\%$ against SPY's $-41.7\%$ (an 85\% reduction)
-at $4.6\%$ annualized volatility - roughly a quarter of SPY's - for a
-Sharpe of $0.97$ versus $0.58$ and a Calmar of $0.94$ versus $0.28$.
-It does so by trading return for risk: annualized return is $5.8\%$,
-about half of buy-and-hold, but achieved with a fraction of the
-downside.
-
-\paragraph{Honest benchmarking.} Judged against simple alternatives on
-the SPY/sector universe, two trend-following rules - a 200-day moving
-average and a drawdown-control overlay - post higher \emph{raw} Sharpe
-($\sim$1.24 and 1.21). The regime-adaptive system's edge on this
-universe is the \emph{lowest} drawdown and volatility of any approach
-tested, which is the objective it is designed for; it is not presented
-as a Sharpe-maximizer. The case for the multi-detector machinery is its
-generalization (next subsection): a moving average is tuned to one
-series, whereas the consensus ensemble transfers across asset classes.
-
-Figure~\ref{fig:backtest} shows the cumulative equity curves alongside
-the strategy's drawdown profile - tracking SPY's broad path while
-holding drawdowns far shallower through every stress episode.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{backtest.png}
-\caption{Walk-forward out-of-sample backtest (2009-2025).  Top:
-cumulative returns for the regime-adaptive strategy versus SPY
-buy-and-hold.  Bottom: strategy drawdown profile.  The strategy
-tracks SPY's broad path while holding maximum drawdowns
-below 7\%.}
-\label{fig:backtest}
-\end{figure}
-
-\subsection{Rolling Performance Stability}
-
-Figure~\ref{fig:rolling} shows the 252-day rolling Sharpe ratio for
-both the regime-adaptive strategy and SPY.  The strategy maintains a
-consistently higher rolling Sharpe, with particularly large
-outperformance during and immediately after stress periods
-(2009-2010, 2020, 2022).  The rolling Sharpe rarely drops below zero
-for the adaptive strategy, whereas SPY experiences extended
-negative-Sharpe periods during drawdowns.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{rolling_sharpe.png}
-\caption{252-day rolling Sharpe ratio.  The regime-adaptive strategy
-maintains consistently higher risk-adjusted returns, with the largest
-outperformance occurring during and after stress periods.}
-\label{fig:rolling}
-\end{figure}
-
-\subsection{Multi-Scale Detector Response}
-
-Figure~\ref{fig:regime} presents the complete regime detection system
-in action over the full out-of-sample period.  The top panel shows SPY
-price with regime shading (green for calm, red for stress).  The
-second panel shows all four detector signals overlaid, illustrating
-their complementary, orthogonal dimensions: CUSUM fires first with
-sharp spikes on return magnitude, correlation and breadth rise as
-weakness broadens across sectors, and skewness leads when left tails
-build.  The third panel shows the composite
-$P(\text{stress})$ signal after fuzzy aggregation.  The bottom panel
-shows the resulting portfolio drawdown profile.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{regime_detection.png}
-\caption{Multi-scale regime detection system (2009-2025).  From top:
-(1)~SPY price with regime shading (green = calm, red = stress);
-(2)~individual detector signals showing complementary time-scales;
-(3)~composite $P(\text{stress})$ from fuzzy aggregation with 0.5
-threshold marked; (4)~portfolio drawdown profile.  The system
-identifies major stress events (2011 European debt crisis, 2015-16
-China/oil shock, 2018 Q4, COVID-19, 2022 rate hikes) with distinct
-multi-scale signatures.}
-\label{fig:regime}
-\end{figure}
-
-Figure~\ref{fig:heatmap} provides a complementary view via a detector
-intensity heatmap. CUSUM shows sparse, intense activations during sharp
-crashes; correlation darkens when sectors move together (contagion);
-breadth elevates during broad, shallow weakness; and skewness builds
-ahead of left-tail episodes - each capturing a distinct, orthogonal
-facet of stress.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{detector_heatmap.png}
-\caption{Detector signal intensity heatmap (2009-2025). Each row is one
-detector; color intensity indicates signal strength from 0 (pale) to 1
-(dark red). The four detectors capture orthogonal dimensions: CUSUM
-(magnitude), correlation (structure), breadth (participation), and
-skewness (tail asymmetry).}
-\label{fig:heatmap}
-\end{figure}
-
-\subsection{Cross-Asset Generalization}
-\label{sec:crossasset}
-
-The strongest evidence for the multi-detector design is that it
-\emph{transfers}. Calibrated only on training data, the same
-architecture applied unchanged to other universes far outperforms an
-equal-weight (EW) benchmark on each (Table~\ref{tab:crossasset}):
-Sharpe $1.21$ on factor portfolios and $1.04$ on international equities,
-versus $0.51$ and $0.11$ for EW, with drawdowns a fraction of the
-benchmark's. A single index-tuned rule (e.g.\ a 200-day moving average)
-does not generalize this way; the orthogonal, parameter-light consensus
-ensemble does. This - not raw Sharpe on the SPY universe - is the
-justification for the architecture's complexity.
-
-\begin{table}[H]
-\caption{Cross-asset generalization: strategy vs.\ equal-weight (EW).}
-\label{tab:crossasset}
-\centering
-\begin{tabular}{lcccc}
-\toprule
-\textbf{Universe} & \textbf{Strat.\ Sharpe} & \textbf{EW Sharpe} & \textbf{Strat.\ MaxDD} & \textbf{EW MaxDD} \\
-\midrule
-Factor portfolios     & \textbf{1.21} & 0.51 & $-6.1\%$  & $-44.4\%$ \\
-International equities & \textbf{1.04} & 0.11 & $-7.3\%$  & $-58.3\%$ \\
-Multi-Asset           & 0.45          & 0.26 & $-14.3\%$ & $-25.1\%$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\subsection{Sector Recovery Dynamics}
-
-Figure~\ref{fig:recovery} illustrates sector-level recovery paths
-during the two major drawdown episodes in the sample: COVID-19
-(February-September 2020) and the 2022 rate-hiking cycle
-(January 2022-January 2023).  Sectors are colored by their basket
-assignment, demonstrating the empirical validity of the classification:
-Basket~A (Tactical, red) sectors recover fastest from the COVID
-trough, while Basket~B (Avoid, orange) sectors exhibit the slowest
-recovery.  During the 2022 rate hikes, Energy (XLE) diverges
-dramatically upward while the remaining sectors draw down together,
-illustrating the importance of regime-aware sector rotation.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{recovery_analysis.png}
-\caption{Sector recovery paths from peak during COVID-19 (left) and
-the 2022 rate-hiking cycle (right), colored by basket assignment (red
-= Tactical, orange = Avoid, green = Core).  Recovery speed
-differences validate the OU half-life classification: Basket~A
-sectors recover fastest from the COVID trough, while Basket~B sectors
-lag.  During 2022, Energy (XLE, red) exhibits dramatic divergence,
-demonstrating regime-dependent sector dynamics.}
-\label{fig:recovery}
-\end{figure}
-
-% ─── DISCUSSION ──────────────────────────────────────────────────────────────
-\section{Discussion}
-
-\subsection{The Normalization Problem}
-
-A key design insight is that portfolio weight normalization can
-\emph{negate} regime-responsive behavior.  In the standard approach,
-inverse-volatility weights for $N$ assets produce raw sums of
-$\sim 20$-$30$.  When stressed assets are de-weighted and the result
-is normalized to sum to 1.0, the freed capacity is redistributed
-proportionally to all surviving positions - including those in the
-``hold'' basket.  This means the portfolio \emph{increases} its
-allocation to Core assets during stress, which is the opposite of
-risk reduction.  Our approach normalizes base weights to 1.0 before
-stress scaling, so that post-scaling sums below 1.0 represent genuine
-cash allocation.
-
-\subsection{Detector Scale Invariance}
-
-The z-score standardization of CUSUM inputs is critical for practical
-deployment.  With raw returns, the Siegmund threshold scales inversely
-with the standard deviation of daily returns ($h \propto 1/\sigma$),
-producing thresholds of $\sim$558 for typical equity index returns
-($\sigma \approx 0.012$).  Daily accumulator increments of $\sim$0.04
-require thousands of consecutive crash days to trigger.  In z-score
-space, the threshold is $\sim$6.70 regardless of the return scale,
-and a single $-5\%$ day ($z \approx -4.2$) produces a meaningful
-signal of 0.55.
-
-\subsection{Limitations}
-
-The framework has several limitations.  First, the annualized turnover
-of 4.01$\times$ creates transaction cost drag.  While the 10~bps
-assumption is conservative for liquid ETFs (typical bid-ask spreads of
-1-2~bps), higher-frequency strategies or less liquid instruments
-would face larger friction.  Second, the quarterly recalibration
-frequency may be insufficient to capture rapidly evolving market
-dynamics; event-driven recalibration could improve responsiveness.
-Third, the CUSUM detector's dominance in the post-fix ensemble
-suggests that the remaining three detectors may contribute primarily
-through ensemble diversity rather than independent predictive power.
-Fourth, the backtest spans a single macroeconomic epoch (post-GFC
-monetary expansion); performance in structurally different interest
-rate environments requires further validation.
-
-\subsection{Robustness and Ablation}
-
-All parameters are re-estimated at each walk-forward step using only
-past data, ensuring that the results are not affected by lookahead
-bias.  The weightless max-of-top-2 consensus - requiring two of four
-orthogonal detectors to agree - structurally prevents any single
-(possibly faulty) detector from moving the portfolio, with no detector
-weights to over-fit.  The implicit cash mechanism provides a natural
-risk-reduction pathway that does not depend on correctly predicting the
-\emph{type} of stress, only its \emph{presence}.
-
-That claim is now backed by a full ablation
-(Table~\ref{tab:ablation}): the walk-forward backtest re-run with every
-detector subset, where single-detector arms use the top-1 rule (their
-own membership drives allocation directly - the \emph{favorable}
-interpretation, since under the production 2-of-4 rule a lone detector
-could never act), and multi-detector arms keep the production
-consensus.
-
-\begin{table}[t]
+\caption{Sharpe ratios on shuffled, demeaned returns (no risk-free
+deduction). The same five price paths are run through the engine before
+and after the timing fix.}
+\label{tab:placebo}
 \centering
 \small
-\begin{tabular}{lccccc}
-\toprule
-\textbf{Configuration} & \textbf{Rule} & \textbf{Sharpe} & \textbf{MaxDD} & \textbf{Calmar} & \textbf{Days stressed} \\
-\midrule
-full ensemble (2-of-4) & top-2 & 1.25 & $-6.2\%$  & 0.94 & 29\% \\
-\midrule
-breadth only      & top-1 & 1.69 & $-4.5\%$  & 1.83 & 31\% \\
-CUSUM only        & top-1 & 0.87 & $-11.4\%$ & 0.44 & 4\%  \\
-skewness only     & top-1 & 0.77 & $-11.8\%$ & 0.41 & 20\% \\
-correlation only  & top-1 & 0.57 & $-7.9\%$  & 0.31 & 51\% \\
-\midrule
-without breadth      & top-2 & 0.76 & $-11.7\%$ & 0.36 & 12\% \\
-without correlation  & top-2 & 1.10 & $-11.2\%$ & 0.56 & 10\% \\
-without CUSUM        & top-2 & 1.24 & $-7.5\%$  & 0.82 & 28\% \\
-without skewness     & top-2 & 1.32 & $-6.5\%$  & 0.99 & 22\% \\
-\bottomrule
-\end{tabular}
-\caption{Detector ablation, walk-forward out of sample (SPY sector
-universe, 2009-2025). Sharpe here is computed on total returns (no
-risk-free deduction), so values are comparable \emph{within} this table
-but not to the excess-return headline table. Single-detector arms use
-the top-1 rule.}
-\label{tab:ablation}
+\input{tables/placebo.tex}
 \end{table}
 
-Three honest readings. \textbf{First}, the consensus is \emph{not} the
-Sharpe-maximizer on this universe: breadth alone posts the best single
-run (Sharpe 1.69, drawdown $-4.5\%$), which echoes the earlier caveat
-that simple trend-adjacent rules win raw Sharpe on the SPY universe -
-breadth (the fraction of sectors with negative trailing returns) is
-itself trend-adjacent. \textbf{Second}, picking a single detector is a
-bet, not a strategy: the four singles span Sharpe 0.57 to 1.69 and
-three of four suffer roughly double the ensemble's drawdown, and there
-was no ex-ante reason to know breadth would be the winner on this
-sample. The consensus buys insurance against exactly that selection
-risk, at a cost of about 0.4 Sharpe versus the best single arm chosen
-in hindsight. \textbf{Third}, the leave-one-out rows identify the
-load-bearing parts: removing breadth collapses performance (1.25 to
-0.76), removing correlation nearly doubles the drawdown ($-6.2\%$ to
-$-11.2\%$), while removing skewness is slightly Sharpe-positive here -
-the ensemble carries it for its leading-indicator role, and its
-marginal contribution on this universe is admittedly small. Whether the
-breadth-only rule transfers to the factor and international universes
-the way the consensus does (Section~\ref{sec:crossasset}) is the natural next
-experiment; the consensus's cross-asset generalization remains its
-distinctive, tested property.
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{rev_placebo.pdf}
+\caption{Each dot is one shuffled price path; the bar is the mean across
+paths.}
+\label{fig:placebo}
+\end{figure}
 
-% ─── CONCLUSION ──────────────────────────────────────────────────────────────
+Table~\ref{tab:placebo} and Figure~\ref{fig:placebo} show the result. The
+original engine earns between \PlPreMin\ and \PlPreMax, with $t$-statistics
+of at least \PlPreTMin, on data where the right answer is zero. The
+corrected engine earns between \PlFixMin\ and \PlFixMax, with no
+$t$-statistic above \PlFixTMax\ in absolute value. The earlier versions'
+headline Sharpe ratio of 0.97 is no larger than what the original engine
+earns on noise.
+
+The placebo needs no knowledge of how the engine works. It is cheap to run
+and catches any form of look-ahead that pays, in execution, in
+calibration, or in the data. We recommend it as a routine check on any
+backtest that trades on signals computed from the same prices it is paid
+on.
+
+% =========================================================================
+\section{Corrected results}
+\label{sec:results}
+
+\subsection{Performance}
+
+\begin{table}[H]
+\caption{Out-of-sample performance, \WinStart\ to \WinEnd. The matched
+mixes hold the overlay's average equity exposure every day and the rest in
+cash.}
+\label{tab:headline}
+\centering
+\small
+\input{tables/headline.tex}
+\end{table}
+
+Table~\ref{tab:headline} gives the corrected results. The overlay earns
+a Sharpe ratio of \OvSharpe. Holding SPY at the overlay's average exposure
+of \Exposure, with the rest in cash, earns \MixSharpe. Holding the
+overlay's own starting portfolio, the inverse-volatility sector mix, at the
+same exposure earns \MixRPSharpe. The overlay trails the SPY mix by
+\BootMixDiff\ (95\% interval \BootMixLo\ to \BootMixHi, $p = \BootMixP$)
+and the sector mix by \BootRPDiff\ (95\% interval \BootRPLo\ to \BootRPHi,
+$p = \BootRPP$). Its timing subtracts value from the portfolio it starts
+from.
+
+Trading costs are not the reason. The overlay turns over \OvTurnover\
+times its capital a year; without costs it earns \OvZeroSharpe, still
+below both mixes.
+
+The overlay's worst drawdown, \OvDD, is shallower than the SPY mix's
+\MixDD\ and the sector mix's \MixRPDD. That gap of a few points is the only
+measure on which the overlay does better than holding its average exposure.
+It pays for it with half the SPY mix's mean log return, \OvMean\ against
+\MixMean. Against fully invested
+SPY, which earns \SpySharpe\ with a worst drawdown of \SpyDD, the overlay
+has far lower risk because it holds far less equity, and a lower Sharpe
+ratio (difference \BootSpyDiff, $p = \BootSpyP$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{rev_wealth.pdf}
+\caption{Wealth and drawdowns, \WinStart\ to \WinEnd. Price returns; the
+matched mix holds SPY at the overlay's average exposure.}
+\label{fig:wealth}
+\end{figure}
+
+\subsection{Baselines}
+
+\begin{table}[H]
+\caption{Simple alternatives on the same universe and window, rerun with
+the corrected timing.}
+\label{tab:baselines}
+\centering
+\small
+\input{tables/baselines.tex}
+\end{table}
+
+Every timing rule in Table~\ref{tab:baselines} trails buy-and-hold SPY on
+price returns. The 200-day moving average earns \MASharpe\ and drawdown
+control earns \DDCSharpe. The July version reported about 1.24 and 1.21
+for these two, from the same same-day timing, and used them to argue that
+the overlay's value lay in risk reduction rather than raw Sharpe ratio.
+Volatility targeting earns \VTSharpe. The always-invested
+inverse-volatility portfolio earns \RPSharpe, with a worst drawdown of
+\RPDD. The overlay ranks last but one on Sharpe ratio and first on
+drawdown, the pattern of a portfolio that simply holds less equity.
+
+\subsection{Stress episodes}
+
+\begin{table}[H]
+\caption{Cumulative return over each SPY peak-to-trough episode, and how
+many trading days passed before the overlay's equity exposure first fell
+below 50\%.}
+\label{tab:episodes}
+\centering
+\small
+\input{tables/episodes.tex}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{rev_covid.pdf}
+\caption{The Covid crash, January to June 2020. Top: SPY drawdown. Bottom:
+the equity exposure that earned each day, set at the previous close, and
+$P(\text{stress})$ at each close.}
+\label{fig:covid}
+\end{figure}
+
+\RESULTSEPISODES
+
+\subsection{Detector ablation}
+
+\begin{table}[H]
+\caption{Each detector subset, rerun with the corrected timing.
+Single-detector arms act on their own membership (top-1), since a lone
+detector can never pass a two-of-$K$ rule; multi-detector arms keep the
+two-of-$K$ consensus. The last column holds SPY at each arm's own average
+exposure.}
+\label{tab:ablation}
+\centering
+\small
+\input{tables/ablation.tex}
+\end{table}
+
+\RESULTSABLATION
+
+\subsection{Other universes}
+
+\begin{table}[H]
+\caption{The same model applied unchanged to three other universes. Days
+are scored only when every asset in the universe has a price. The matched
+mix holds the universe's equal-weight portfolio at the overlay's average
+exposure.}
+\label{tab:crossasset}
+\centering
+\small
+\input{tables/crossasset.tex}
+\end{table}
+
+\RESULTSCROSS
+
+% =========================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Why the timing fails}
+
+The four detectors are built from trailing windows of realized returns.
+They rise after losses have happened and fall after gains have resumed.
+Traded with the correct timing, the overlay sells after a fall and buys
+back after the rebound has begun. Volatility clusters, so the days after a
+large fall include the largest rises as well as further falls; an overlay
+in cash through those days gives up the rebound and keeps part of the
+decline. The earlier engine hid this by letting the overlay be out of the
+market on the day of the fall that raised the alarm and back in on the day
+of the rise that cleared it.
+
+\subsection{What survives}
+
+The design choices still stand as engineering. Standardizing returns before
+the CUSUM gives a threshold that does not depend on the return scale.
+Letting scaled weights sum to less than one keeps the overlay from moving
+money into the assets it has not cut. A weightless two-of-four rule leaves
+nothing to overfit in the aggregation. None of these choices, on this
+evidence, earns a return.
+
+\subsection{Why the error went unnoticed}
+
+Four things hid it. The results looked like risk reduction, which is what an
+overlay is built for, and a Sharpe ratio of 0.97 at 4.6\% volatility did not
+look extraordinary. The repository's look-ahead test covered calibration and
+not execution. The threshold calibration maximized in-sample Sharpe under
+the same error, so it tuned the overlay to exploit it. And the baselines
+shared the error: the 200-day moving average and drawdown control scored
+1.24 and 1.21, which made 0.97 look modest. A comparison in which the
+strategy and its benchmarks carry the same bias can look scrupulous and
+still be wrong.
+
+\subsection{Checks we recommend}
+
+\begin{enumerate}
+  \item Run the shuffled-return placebo of Section~\ref{sec:placebo} on
+        every engine and every baseline. Anything far from zero is a bug.
+  \item Test timing directly: change only the last day's prices and require
+        every earlier return, and the weights that earn the last day, to
+        stay the same.
+  \item Compare any overlay with a constant allocation at its own average
+        exposure, not with a fully invested index.
+  \item Measure drawdowns on wealth.
+\end{enumerate}
+
+% =========================================================================
 \section{Conclusion}
 
-We have presented a regime-detection framework that fuses four
-\emph{orthogonal} stress detectors through a weightless fuzzy consensus
-rule for adaptive sector portfolio management. Positioned as a
-capital-preservation overlay, the walk-forward validated results hold
-maximum drawdown to $-$6.2\% (versus $-$41.7\% for SPY) at a quarter of
-the volatility, for a Sharpe of 0.97 versus 0.58. Reported honestly,
-simple trend rules achieve higher raw Sharpe on the SPY universe; the
-architecture's distinctive value is that it \emph{generalizes} - scoring
-Sharpe 1.21 and 1.04 on factor and international universes versus
-0.51/0.11 for equal-weight, where an index-tuned rule would not transfer.
+Corrected for a one-day look-ahead in execution, the regime-detection
+overlay earns a Sharpe ratio of \OvSharpe\ from \WinStart\ to \WinEnd,
+below the \MixSharpe\ of SPY held at the same average exposure and the
+\MixRPSharpe\ of its own sector portfolio held at that exposure. Its lower
+risk comes from holding less equity, not from holding less at the right
+times. \CROSSCONCL\ The results of the April and July 2026 versions are
+withdrawn. The shuffled-return placebo finds the error without reading a
+line of the engine, and we offer it as a routine check for backtests of
+signal-driven strategies.
 
-The key innovations are: (1)~z-score standardization of CUSUM inputs for
-scale-invariant detection; (2)~four orthogonal detector dimensions
-(magnitude, structure, participation, tail asymmetry); (3)~a weightless
-max-of-top-2 consensus aggregator that requires two detectors to agree,
-suppressing single-detector false alarms with no weights to over-fit;
-and (4)~implicit cash allocation through sub-unity weight sums rather
-than forced normalization.
+\bigskip
+\noindent\textbf{Declaration of generative AI and AI-assisted technologies.}
+During the preparation of this version the author used generative AI tools
+to rerun the experiments, write code and draft the text. The author
+reviewed and edited the content and takes full responsibility for it.
 
-The framework's value lies not in predicting market direction but in
-reliably detecting the \emph{onset} of stress and responding with
-genuine risk reduction. During the COVID-19 crash the portfolio moved
-sharply to cash within days of the drawdown onset and gradually
-re-entered during recovery. This asymmetric response - fast to de-risk,
-gradual to re-risk - is the primary driver of the improved risk-adjusted
-profile.
+% =========================================================================
+\appendix
+\section{The withdrawn figures}
+\label{app:july}
 
-Future work may explore: (1)~event-driven recalibration triggered by
-detector alerts rather than fixed quarterly steps; (2)~cross-sectional
-regime signals from equity factor models; (3)~extension to
-multi-asset-class allocation including fixed income and commodities;
-and (4)~incorporation of options-based tail hedging as a complement to
-the implicit cash mechanism.
+Table~\ref{tab:july} sets each figure from the July 2026 version next to its
+corrected value. The July ablation reported Sharpe ratios on total returns
+with no risk-free deduction; the corrected values deduct it, as everywhere
+in this version.
 
-% ─── REFERENCES ──────────────────────────────────────────────────────────────
+\begin{table}[H]
+\caption{Withdrawn figures and their corrected values.}
+\label{tab:july}
+\centering
+\small
+\begin{tabular}{lrr}
+\toprule
+& July 2026 (withdrawn) & This version \\
+\midrule
+Overlay Sharpe ratio & 0.97 & \OvSharpe \\
+Overlay worst drawdown & $-$6.2\% (log) & \OvDD \\
+Overlay annualized volatility & 4.6\% & \OvVol \\
+SPY worst drawdown & $-$41.7\% (log) & \SpyDD \\
+200-day moving average, Sharpe ratio & about 1.24 & \MASharpe \\
+Drawdown control, Sharpe ratio & 1.21 & \DDCSharpe \\
+Ablation, all four detectors & 1.25 & \AbFull \\
+Ablation, breadth only & 1.69 & \AbBreadth \\
+US equity factors, Sharpe ratio & 1.21 & \FactorSharpe \\
+International equity, Sharpe ratio & 1.04 & \IntlSharpe \\
+Multi-asset, Sharpe ratio & 0.45 & \MultiSharpe \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \bibliographystyle{plainnat}
-
 \begin{thebibliography}{20}
-
-\bibitem[Ang and Bekaert(2002)]{ang2002}
-A.~Ang and G.~Bekaert.
-\newblock International asset allocation with regime shifts.
-\newblock \emph{Review of Financial Studies}, 15(4):1137-1187, 2002.
 
 \bibitem[Bollerslev(1986)]{bollerslev1986}
 T.~Bollerslev.
@@ -761,74 +582,38 @@ G.~W. Brier.
 \newblock Verification of forecasts expressed in terms of probability.
 \newblock \emph{Monthly Weather Review}, 78(1):1-3, 1950.
 
-\bibitem[Engle(1982)]{engle1982}
-R.~F. Engle.
-\newblock Autoregressive conditional heteroscedasticity with estimates
-  of the variance of {United Kingdom} inflation.
-\newblock \emph{Econometrica}, 50(4):987-1007, 1982.
-
 \bibitem[Fama and French(2015)]{fama2015}
 E.~F. Fama and K.~R. French.
 \newblock A five-factor model of expected stock returns.
 \newblock \emph{Journal of Financial Economics}, 116(1):1-22, 2015.
 
-\bibitem[Gradojevic and Gen\c{c}ay(2013)]{gradojevic2013}
-N.~Gradojevic and R.~Gen\c{c}ay.
-\newblock Fuzzy logic, trading uncertainty, and technical trading.
-\newblock \emph{Journal of Banking \& Finance}, 37(2):578-586, 2013.
-
-\bibitem[Hamilton(1989)]{hamilton1989}
-J.~D. Hamilton.
-\newblock A new approach to the economic analysis of nonstationary time
-  series and the business cycle.
-\newblock \emph{Econometrica}, 57(2):357-384, 1989.
-
-\bibitem[Killick et~al.(2012)]{killick2012}
-R.~Killick, P.~Fearnhead, and I.~A. Eckley.
-\newblock Optimal detection of changepoints with a linear computational
-  cost.
-\newblock \emph{Journal of the American Statistical Association},
-  107(500):1590-1598, 2012.
-
 \bibitem[Kirby and Ostdiek(2012)]{kirby2012}
 C.~Kirby and B.~Ostdiek.
-\newblock It's all in the timing: Simple active portfolio strategies
-  that outperform na\"ive diversification.
+\newblock It's all in the timing: Simple active portfolio strategies that
+  outperform na\"ive diversification.
 \newblock \emph{Journal of Financial and Quantitative Analysis},
   47(2):437-467, 2012.
-
-\bibitem[Longerstaey and Spencer(1996)]{longerstaey1996}
-J.~Longerstaey and M.~Spencer.
-\newblock \emph{RiskMetrics Technical Document}.
-\newblock J.P.~Morgan/Reuters, 1996.
-
-\bibitem[Nystrup et~al.(2017)]{nystrup2017}
-P.~Nystrup, B.~W. Hansen, H.~Madsen, and E.~Lindstr\"{o}m.
-\newblock Regime-based versus static asset allocation: Letting the data
-  speak.
-\newblock \emph{Journal of Risk}, 19(6), 2017.
 
 \bibitem[Page(1954)]{page1954}
 E.~S. Page.
 \newblock Continuous inspection schemes.
 \newblock \emph{Biometrika}, 41(1/2):100-115, 1954.
 
+\bibitem[Politis and Romano(1994)]{politis1994}
+D.~N. Politis and J.~P. Romano.
+\newblock The stationary bootstrap.
+\newblock \emph{Journal of the American Statistical Association},
+  89(428):1303-1313, 1994.
+
 \bibitem[Siegmund(1985)]{siegmund1985}
 D.~Siegmund.
 \newblock \emph{Sequential Analysis: Tests and Confidence Intervals}.
 \newblock Springer, 1985.
 
-\bibitem[Takagi and Sugeno(1985)]{takagi1985}
-T.~Takagi and M.~Sugeno.
-\newblock Fuzzy identification of systems and its applications to
-  modeling and control.
-\newblock \emph{IEEE Transactions on Systems, Man, and Cybernetics},
-  (1):116-132, 1985.
-
 \bibitem[Uhlenbeck and Ornstein(1930)]{uhlenbeck1930}
 G.~E. Uhlenbeck and L.~S. Ornstein.
 \newblock On the theory of the {Brownian} motion.
-\newblock \emph{Physical Review}, 36(5):823, 1930.
+\newblock \emph{Physical Review}, 36(5):823-841, 1930.
 
 \end{thebibliography}
 
