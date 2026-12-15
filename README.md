@@ -56,7 +56,7 @@ revision.
 
 The system operates in four layers:
 
-### 1. Detection Layer - Four Orthogonal Stress Detectors
+### 1. Detection layer: four orthogonal stress detectors
 
 Each detector captures a different dimension of market stress:
 
@@ -67,7 +67,7 @@ Each detector captures a different dimension of market stress:
 | **Breadth** | Participation | Fraction of sectors with negative rolling returns | Broad market weakness |
 | **Skewness** | Distribution | Rolling Fisher skewness of benchmark returns | Left-tail risk building (leading indicator) |
 
-All detector parameters are estimated from training data - no hardcoded thresholds.
+All detector parameters are estimated from training data; no thresholds are hardcoded.
 
 **CUSUM** operates on z-score-standardized returns (`z_t = (r_t - mu) / sigma`), accumulating evidence of mean shifts. The decision threshold `h` is calibrated from training data.
 
@@ -77,7 +77,7 @@ All detector parameters are estimated from training data - no hardcoded threshol
 
 **Skewness** computes 63-day rolling Fisher skewness of SPY returns, mapped from [-0.8, 0] to [1, 0]. Negative skewness indicates left-tail fattening, often a leading indicator before drawdowns materialise.
 
-### 2. Aggregation Layer - Max-of-Top-2 Fuzzy Inference
+### 2. Aggregation layer: max-of-top-2 fuzzy inference
 
 Each detector's [0, 1] signal is passed through a calibrated sigmoid membership function:
 
@@ -91,11 +91,11 @@ The composite stress signal is the **second-largest** sigmoid output:
 P(stress) = mu_(2)    where mu_(1) >= mu_(2) >= mu_(3) >= mu_(4)
 ```
 
-This requires at least two detectors to show elevated stress before the system acts - a single detector firing (possibly a false alarm) produces a low composite because the second-largest is still low.
+This requires at least two detectors to show elevated stress before the system acts: a single detector firing (possibly a false alarm) produces a low composite because the second-largest is still low.
 
 Sigmoid parameters (steepness `a_k` and crossover `c_k`) are calibrated by minimising the Brier score against realised drawdowns. Optimisation uses L-BFGS-B with bounds: `a_k in [1, 50]`, `c_k in [0.05, 0.95]`.
 
-### 3. Characterisation Layer - Asset Classification
+### 3. Characterisation layer: asset classification
 
 Each sector ETF is characterised along two dimensions:
 
@@ -112,7 +112,7 @@ These metrics drive a tercile-based classification into three baskets:
 
 Basket boundaries are data-driven (tercile vol, median half-life) and recomputed at each walk-forward rebalance.
 
-### 4. Portfolio Layer - Adaptive Allocation with Implicit Cash
+### 4. Portfolio layer: adaptive allocation with implicit cash
 
 Base weights are set by inverse-volatility weighting (Kirby & Ostdiek, 2012), normalised to sum to 1.0. Stress-dependent scaling then reduces basket weights below 1.0, and the deficit becomes an implicit cash allocation earning the risk-free rate.
 
@@ -238,11 +238,11 @@ regime-adaptive-portfolio/
 
 Every parameter in the system is estimated from data at runtime. There are zero hardcoded thresholds. The walk-forward framework ensures that at each quarterly rebalance, all estimation uses only past data:
 
-1. **Detector calibration** - CUSUM (mu, sigma from training returns), Correlation (21-day rolling pairwise), Breadth (21-day rolling sector fraction), Skewness (63-day rolling Fisher skewness)
-2. **Fuzzy aggregation** - sigmoid parameters via Brier score minimisation (L-BFGS-B with bounds), max-of-top-2 rule for composite stress
-3. **Asset characterisation** - GARCH(1,1)-t conditional vol and VaR, OU half-life from drawdown episodes
-4. **Basket classification** - tercile boundaries on cross-sectional vol distribution, median half-life split
-5. **Threshold calibration** - entry/exit thresholds via grid search over training-window Sharpe ratio
+1. **Detector calibration**: CUSUM (mu, sigma from training returns), Correlation (21-day rolling pairwise), Breadth (21-day rolling sector fraction), Skewness (63-day rolling Fisher skewness)
+2. **Fuzzy aggregation**: sigmoid parameters via Brier score minimisation (L-BFGS-B with bounds), max-of-top-2 rule for composite stress
+3. **Asset characterisation**: GARCH(1,1)-t conditional vol and VaR, OU half-life from drawdown episodes
+4. **Basket classification**: tercile boundaries on cross-sectional vol distribution, median half-life split
+5. **Threshold calibration**: entry/exit thresholds via grid search over training-window Sharpe ratio
 
 ## Citation
 
