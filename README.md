@@ -261,7 +261,7 @@ Available as an SSRN preprint:
 
 ## License
 
-MIT
+Code: [MIT](LICENSE). Cached data come from Yahoo Finance and the Kenneth R. French Data Library and stay under those sources' terms.
 
 <br>
 
